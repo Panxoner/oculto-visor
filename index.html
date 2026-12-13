@@ -53,12 +53,12 @@ td.n,th.n{text-align:right;white-space:nowrap}
 const PUERTA = 'https://icjrmkyixfwbscaywook.supabase.co/functions/v1/visor';
 const MODULOS = [
   { id: 'cierres', nombre: 'Cierres', vista: vCierres },
-  { id: 'ventas', nombre: 'Ventas', vista: pronto },
-  { id: 'forecast', nombre: 'Proyección', vista: pronto },
-  { id: 'produccion', nombre: 'Producción', vista: pronto },
-  { id: 'compras', nombre: 'Compras', vista: pronto },
-  { id: 'inventarios', nombre: 'Inventarios', vista: pronto },
-  { id: 'carta', nombre: 'Carta y recetas', vista: pronto },
+  { id: 'ventas', nombre: 'Ventas', vista: vVentas },
+  { id: 'forecast', nombre: 'Proyección', vista: vProyeccion },
+  { id: 'produccion', nombre: 'Producción', vista: vProduccion },
+  { id: 'compras', nombre: 'Compras', vista: vCompras },
+  { id: 'inventarios', nombre: 'Inventarios', vista: vInventarios },
+  { id: 'carta', nombre: 'Carta y recetas', vista: vCarta },
 ];
 const S = { yo: null, mod: null, local: null, periodo: null, cache: {} };
 const $ = s => document.querySelector(s);
@@ -111,14 +111,14 @@ function iniciar() {
   S.mod = mods.find(m => m.id === S.mod) ? S.mod : mods[0].id;
   const menu = $('#menu'); menu.hidden = false;
   menu.innerHTML = mods.map(m => `<button data-m="${m.id}" class="${m.id === S.mod ? 'on' : ''}">${esc(m.nombre)}</button>`).join('');
-  menu.querySelectorAll('button').forEach(b => b.onclick = () => { S.mod = b.dataset.m; iniciar(); });
+  menu.querySelectorAll('button').forEach(b => b.onclick = () => { S.mod = b.dataset.m; S.area = ''; iniciar(); });
   mods.find(m => m.id === S.mod).vista();
 }
 function selLocal() {
   const L = S.yo.locales || [];
   return `<div><label for="s-local">Local</label><select id="s-local">${L.map(l => `<option ${l === S.local ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
 }
-function bindLocal(f) { const s = $('#s-local'); if (s) s.onchange = () => { S.local = s.value; S.periodo = null; f(); }; }
+function bindLocal(f) { const s = $('#s-local'); if (s) s.onchange = () => { S.local = s.value; S.periodo = null; S.area = ''; f(); }; }
 function pronto() { $('#app').innerHTML = '<div class="panel"><h2>Muy pronto</h2><p class="muted">Este módulo se está pasando al visor.</p></div>'; }
 function falla(e) { if (e.message !== 'sesion') $('#app').innerHTML = `<div class="error">${esc(e.message)}</div>`; }
 
@@ -154,6 +154,156 @@ async function vCierres() {
     bindLocal(vCierres);
     $('#s-per').onchange = e => { S.periodo = e.target.value; vCierres(); };
   } catch (e) { falla(e); }
+}
+
+// ---------- Utilidades de fechas ----------
+const ISO = d => d.toISOString().slice(0, 10);
+const HOY = () => ISO(new Date(Date.now() - 3 * 3600e3)); // hora de Chile aprox.
+const SUMA_DIAS = (s, n) => ISO(new Date(new Date(s + 'T12:00:00Z').getTime() + n * 864e5));
+const LUNES = s => { const d = new Date(s + 'T12:00:00Z'); return SUMA_DIAS(s, -((d.getUTCDay() + 6) % 7)); };
+const UNI = n => n == null ? '—' : Math.round(n).toLocaleString('es-CL');
+function agrupar(filas, clave, f) { const m = new Map(); filas.forEach(r => { const k = clave(r); let a = m.get(k); if (!a) m.set(k, a = {}); f(a, r); }); return m; }
+function selArea(areas, actual) {
+  return `<div><label for="s-area">Área</label><select id="s-area"><option value="">Todas</option>${areas.map(a => `<option ${a === actual ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>`;
+}
+function panelVacio(txt, f) { $('#app').innerHTML = `<div class="panel"><div class="filtros">${selLocal()}</div><p class="muted">${esc(txt)}</p></div>`; bindLocal(f); }
+
+// ---------- Ventas (venta diaria de la API) ----------
+async function vVentas() {
+  $('#app').innerHTML = '<div class="cargando">Leyendo ventas…</div>';
+  try {
+    const hasta = HOY(), desde = SUMA_DIAS(LUNES(hasta), -21);
+    const F = await leer('ventas_diarias', { local: S.local, desde, hasta });
+    if (!F.length) return panelVacio(`Sin ventas de ${S.local} en las últimas 4 semanas.`, vVentas);
+    const areas = [...new Set(F.map(r => r.area || 'Sin área'))].sort();
+    const V = S.area ? F.filter(r => (r.area || 'Sin área') === S.area) : F;
+    const montos = V.some(r => r.venta_neta != null);
+    const sem = [...agrupar(V, r => LUNES(String(r.fecha).slice(0, 10)), (a, r) => { a.u = (a.u || 0) + (+r.cantidad || 0); a.v = (a.v || 0) + (+r.venta_neta || 0); }).entries()].sort();
+    const ult = SUMA_DIAS(LUNES(hasta), -7);
+    const top = [...agrupar(V.filter(r => String(r.fecha).slice(0, 10) >= ult && String(r.fecha).slice(0, 10) < LUNES(hasta)), r => r.nombre_producto, (a, r) => { a.u = (a.u || 0) + (+r.cantidad || 0); a.v = (a.v || 0) + (+r.venta_neta || 0); }).entries()]
+      .sort((a, b) => (montos ? b[1].v - a[1].v : b[1].u - a[1].u)).slice(0, 25);
+    $('#app').innerHTML = `<div class="panel"><div class="filtros">${selLocal()}${selArea(areas, S.area)}</div></div>
+      <div class="panel"><h2>Venta por semana</h2><p class="muted">Lunes a domingo · la semana actual va en curso.</p>
+      <table><tr><th>Semana</th><th class="n">Unidades</th>${montos ? '<th class="n">Venta neta</th>' : ''}</tr>
+      ${sem.map(([s, a]) => `<tr><td>${MES(s)} al ${MES(SUMA_DIAS(s, 6))}${s === LUNES(hasta) ? ' <span class="muted">(en curso)</span>' : ''}</td><td class="n">${UNI(a.u)}</td>${montos ? `<td class="n">${CLP(a.v)}</td>` : ''}</tr>`).join('')}</table></div>
+      <div class="panel"><h3>Lo más vendido la semana pasada</h3><div class="tabla-scroll"><table><tr><th>Producto</th><th class="n">Unidades</th>${montos ? '<th class="n">Venta neta</th>' : ''}</tr>
+      ${top.map(([p, a]) => `<tr><td>${esc(p)}</td><td class="n">${UNI(a.u)}</td>${montos ? `<td class="n">${CLP(a.v)}</td>` : ''}</tr>`).join('') || '<tr><td colspan="3" class="muted">Sin venta la semana pasada.</td></tr>'}</table></div></div>`;
+    bindLocal(vVentas); $('#s-area').onchange = e => { S.area = e.target.value; vVentas(); };
+  } catch (e) { falla(e); }
+}
+
+// ---------- Proyección (lenguaje para jefes: lo más probable / lo normal) ----------
+async function vProyeccion() {
+  $('#app').innerHTML = '<div class="cargando">Leyendo proyección…</div>';
+  try {
+    const F = await leer('forecast', { local: S.local, desde: SUMA_DIAS(HOY(), -21) });
+    if (!F.length) return panelVacio(`Todavía no hay proyección para ${S.local}.`, vProyeccion);
+    const corte = F.reduce((m, r) => r.corte > m ? r.corte : m, '');
+    const C = F.filter(r => r.corte === corte && String(r.periodo_fin).slice(0, 10) >= HOY());
+    const sems = [...new Set(C.map(r => String(r.periodo_ini).slice(0, 10)))].sort();
+    if (!S.semFc || !sems.includes(S.semFc)) S.semFc = sems[0];
+    const W = C.filter(r => String(r.periodo_ini).slice(0, 10) === S.semFc);
+    const montos = W.some(r => r.venta_proy != null);
+    const tot = W.find(r => r.nivel === 'total'), ar = W.filter(r => r.nivel === 'area');
+    const prod = W.filter(r => r.nivel === 'producto' && (!S.area || r.area === S.area)).sort((a, b) => (b.unidades_proy || 0) - (a.unidades_proy || 0)).slice(0, 40);
+    const areas = [...new Set(W.filter(r => r.nivel === 'producto').map(r => r.area).filter(Boolean))].sort();
+    const rango = r => r.p10 != null && r.p90 != null ? `entre ${UNI(r.p10)} y ${UNI(r.p90)}` : '—';
+    $('#app').innerHTML = `<div class="panel"><div class="filtros">${selLocal()}<div><label for="s-sem">Semana</label><select id="s-sem">${sems.map(s => `<option value="${s}" ${s === S.semFc ? 'selected' : ''}>${MES(s)} al ${MES(SUMA_DIAS(s, 6))}</option>`).join('')}</select></div>${selArea(areas, S.area)}</div></div>
+      <div class="panel"><h2>Lo que se espera vender</h2><p class="muted">Calculado el ${MES(corte)}. «Lo más probable» es la cifra para planificar; «lo normal» es el rango en que cae 8 de cada 10 semanas.</p>
+      ${tot && montos ? `<div class="area verde"><div class="s">Total del local</div><div class="n">${CLP(tot.venta_proy)}</div></div>` : ''}
+      ${ar.length && montos ? `<table><tr><th>Área</th><th class="n">Lo más probable</th></tr>${ar.map(r => `<tr><td>${esc(r.area)}</td><td class="n">${CLP(r.venta_proy)}</td></tr>`).join('')}</table>` : ''}</div>
+      <div class="panel"><h3>Por producto</h3><div class="tabla-scroll"><table><tr><th>Producto</th><th class="n">Lo más probable</th><th class="n">Lo normal</th></tr>
+      ${prod.map(r => `<tr><td>${esc(r.producto)}<div class="muted">${esc(r.area || '')}${r.evento ? ' · ' + esc(r.evento) : ''}</div></td><td class="n">${UNI(r.unidades_proy)} un.</td><td class="n">${rango(r)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Sin productos.</td></tr>'}</table></div></div>`;
+    bindLocal(vProyeccion); $('#s-sem').onchange = e => { S.semFc = e.target.value; vProyeccion(); }; $('#s-area').onchange = e => { S.area = e.target.value; vProyeccion(); };
+  } catch (e) { falla(e); }
+}
+
+// ---------- Producción ----------
+async function vProduccion() {
+  $('#app').innerHTML = '<div class="cargando">Leyendo producción…</div>';
+  try {
+    const F = await leer('produccion_plan', { local: S.local, desde: SUMA_DIAS(HOY(), -1), hasta: SUMA_DIAS(HOY(), 7) });
+    if (!F.length) return panelVacio(`No hay plan de producción cargado para ${S.local} en los próximos días.`, vProduccion);
+    const dias = [...new Set(F.map(r => String(r.fecha).slice(0, 10)))].sort();
+    if (!S.diaPr || !dias.includes(S.diaPr)) S.diaPr = dias.find(d => d >= HOY()) || dias[0];
+    const D = F.filter(r => String(r.fecha).slice(0, 10) === S.diaPr);
+    const lugares = agrupar(D, r => r.lugar_produccion || 'Sin lugar', (a, r) => { (a.l = a.l || []).push(r); });
+    $('#app').innerHTML = `<div class="panel"><div class="filtros">${selLocal()}<div><label for="s-dia">Día</label><select id="s-dia">${dias.map(d => `<option value="${d}" ${d === S.diaPr ? 'selected' : ''}>${new Date(d + 'T12:00:00').toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' })}</option>`).join('')}</select></div></div></div>
+      ${[...lugares.entries()].map(([l, a]) => `<div class="panel"><h3>${esc(l)}</h3><table><tr><th>Producción</th><th class="n">Cantidad</th><th class="n">Dura hasta</th></tr>
+      ${a.l.map(r => `<tr><td>${esc(r.subreceta)}</td><td class="n">${NUM(r.cantidad)} ${esc(r.unidad || '')}</td><td class="n">${r.cubre_hasta ? MES(String(r.cubre_hasta).slice(0, 10)) : '—'}</td></tr>`).join('')}</table></div>`).join('')}`;
+    bindLocal(vProduccion); $('#s-dia').onchange = e => { S.diaPr = e.target.value; vProduccion(); };
+  } catch (e) { falla(e); }
+}
+
+// ---------- Compras ----------
+async function vCompras() {
+  $('#app').innerHTML = '<div class="cargando">Leyendo compras…</div>';
+  try {
+    const hoy = HOY(), meses = [hoy.slice(0, 7), SUMA_DIAS(hoy.slice(0, 7) + '-01', -1).slice(0, 7), SUMA_DIAS(SUMA_DIAS(hoy.slice(0, 7) + '-01', -1).slice(0, 7) + '-01', -1).slice(0, 7)];
+    if (!S.mesCp || !meses.includes(S.mesCp)) S.mesCp = meses[0];
+    const d0 = S.mesCp + '-01', d1 = SUMA_DIAS(SUMA_DIAS(d0, 32).slice(0, 7) + '-01', -1);
+    const F = (await leer('compras', { local: S.local, desde: d0, hasta: d1 })).filter(r => !r.es_traspaso);
+    const nomMes = m => new Date(m + '-15T12:00:00').toLocaleDateString('es-CL', { month: 'long', year: 'numeric' });
+    const cab = `<div class="panel"><div class="filtros">${selLocal()}<div><label for="s-mes">Mes</label><select id="s-mes">${meses.map(m => `<option value="${m}" ${m === S.mesCp ? 'selected' : ''}>${nomMes(m)}</option>`).join('')}</select></div></div></div>`;
+    if (!F.length) { $('#app').innerHTML = cab + '<div class="panel muted">Sin compras cargadas en este mes.</div>'; bindLocal(vCompras); $('#s-mes').onchange = e => { S.mesCp = e.target.value; vCompras(); }; return; }
+    const monto = r => +(r.monto_asignado ?? r.monto_neto) || 0;
+    const porArea = [...agrupar(F, r => r.area || 'Sin asignar', (a, r) => { a.v = (a.v || 0) + monto(r); }).entries()].sort((a, b) => b[1].v - a[1].v);
+    const porProv = [...agrupar(F, r => r.proveedor || '—', (a, r) => { a.v = (a.v || 0) + monto(r); a.n = (a.n || 0) + 1; }).entries()].sort((a, b) => b[1].v - a[1].v).slice(0, 25);
+    const total = F.reduce((t, r) => t + monto(r), 0);
+    $('#app').innerHTML = cab + `<div class="panel"><h2>Compras del mes: ${CLP(total)}</h2><p class="muted">Monto neto de facturas, sin traspasos entre locales.</p>
+      <table><tr><th>Área</th><th class="n">Monto</th></tr>${porArea.map(([a, x]) => `<tr><td>${esc(a)}</td><td class="n">${CLP(x.v)}</td></tr>`).join('')}</table></div>
+      <div class="panel"><h3>Por proveedor</h3><table><tr><th>Proveedor</th><th class="n">Docs</th><th class="n">Monto</th></tr>${porProv.map(([p, x]) => `<tr><td>${esc(p)}</td><td class="n">${x.n}</td><td class="n">${CLP(x.v)}</td></tr>`).join('')}</table></div>`;
+    bindLocal(vCompras); $('#s-mes').onchange = e => { S.mesCp = e.target.value; vCompras(); };
+  } catch (e) { falla(e); }
+}
+
+// ---------- Inventarios (último conteo de cierre) ----------
+async function vInventarios() {
+  $('#app').innerHTML = '<div class="cargando">Leyendo inventarios…</div>';
+  try {
+    const F = await leer('inventarios', { local: S.local, tipo_corte: 'cierre', desde: SUMA_DIAS(HOY(), -100) });
+    if (!F.length) return panelVacio(`Sin conteos de cierre recientes de ${S.local}.`, vInventarios);
+    const fechas = [...new Set(F.map(r => String(r.fecha_corte).slice(0, 10)))].sort().reverse();
+    if (!S.fInv || !fechas.includes(S.fInv)) S.fInv = fechas[0];
+    const D = F.filter(r => String(r.fecha_corte).slice(0, 10) === S.fInv);
+    const areas = [...new Set(D.map(r => r.area || 'Sin área'))].sort();
+    const X = S.area ? D.filter(r => (r.area || 'Sin área') === S.area) : D;
+    const montos = X.some(r => r.valor_neto != null);
+    const porArea = [...agrupar(D, r => r.area || 'Sin área', (a, r) => { a.v = (a.v || 0) + (+r.valor_neto || 0); a.n = (a.n || 0) + 1; }).entries()].sort();
+    const items = [...X].sort((a, b) => (montos ? (b.valor_neto || 0) - (a.valor_neto || 0) : String(a.producto).localeCompare(String(b.producto), 'es'))).slice(0, 80);
+    $('#app').innerHTML = `<div class="panel"><div class="filtros">${selLocal()}<div><label for="s-finv">Conteo</label><select id="s-finv">${fechas.map(f => `<option value="${f}" ${f === S.fInv ? 'selected' : ''}>Cierre ${MES(f)}</option>`).join('')}</select></div>${selArea(areas, S.area)}</div></div>
+      <div class="panel"><h2>Inventario al ${MES(S.fInv)}</h2><table><tr><th>Área</th><th class="n">Ítems</th>${montos ? '<th class="n">Valor neto</th>' : ''}</tr>${porArea.map(([a, x]) => `<tr><td>${esc(a)}</td><td class="n">${x.n}</td>${montos ? `<td class="n">${CLP(x.v)}</td>` : ''}</tr>`).join('')}</table></div>
+      <div class="panel"><h3>${montos ? 'Ítems de mayor valor' : 'Ítems'}</h3><div class="tabla-scroll"><table><tr><th>Producto</th><th class="n">Cantidad</th>${montos ? '<th class="n">Valor</th>' : ''}</tr>
+      ${items.map(r => `<tr><td>${esc(r.producto)}<div class="muted">${esc(r.area || '')}${r.ubicacion ? ' · ' + esc(r.ubicacion) : ''}</div></td><td class="n">${NUM(r.cantidad)}</td>${montos ? `<td class="n">${CLP(r.valor_neto)}</td>` : ''}</tr>`).join('')}</table></div></div>`;
+    bindLocal(vInventarios); $('#s-finv').onchange = e => { S.fInv = e.target.value; vInventarios(); }; $('#s-area').onchange = e => { S.area = e.target.value; vInventarios(); };
+  } catch (e) { falla(e); }
+}
+
+// ---------- Carta y recetas ----------
+async function vCarta() {
+  $('#app').innerHTML = '<div class="cargando">Leyendo carta…</div>';
+  try {
+    const F = (await leer('productos', { local: S.local })).filter(p => p.activo !== false);
+    if (!F.length) return panelVacio(`Sin productos de ${S.local}.`, vCarta);
+    const q = (S.qCarta || '').toLowerCase();
+    const L = F.filter(p => !q || String(p.nombre).toLowerCase().includes(q)).slice(0, 60);
+    $('#app').innerHTML = `<div class="panel"><div class="filtros">${selLocal()}<div><label for="q">Buscar</label><input id="q" value="${esc(S.qCarta || '')}" placeholder="Nombre del producto"></div></div></div>
+      <div class="panel"><div class="tabla-scroll"><table><tr><th>Producto</th><th class="n">Precio neto</th></tr>
+      ${L.map(p => `<tr data-id="${esc(p.id_pos)}" style="cursor:pointer"><td>${esc(p.nombre)}<div class="muted">${esc(p.area || '')}${p.categoria ? ' · ' + esc(p.categoria) : ''}</div></td><td class="n">${CLP(p.precio_lista_neto)}</td></tr>`).join('')}</table></div><p class="muted">Toca un producto para ver su receta.</p></div><div id="receta"></div>`;
+    bindLocal(vCarta);
+    const qi = $('#q'); qi.oninput = () => { clearTimeout(S.tq); S.tq = setTimeout(() => { S.qCarta = qi.value; vCarta().then(() => { const n = $('#q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 300); };
+    document.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => verReceta(tr.dataset.id, tr.querySelector('td').firstChild.textContent));
+  } catch (e) { falla(e); }
+}
+async function verReceta(id, nombre) {
+  const box = $('#receta'); box.innerHTML = '<div class="cargando">Leyendo receta…</div>'; box.scrollIntoView({ behavior: 'smooth' });
+  try {
+    const R = await leer('receta_lineas', { local: S.local, id_pos: id });
+    const costo = R.some(r => r.costo_porcion != null), tot = R.reduce((t, r) => t + (+r.costo_porcion || 0), 0);
+    box.innerHTML = `<div class="panel"><h2>${esc(nombre)}</h2>${R.length ? `<table><tr><th>Insumo</th><th class="n">Cantidad</th>${costo ? '<th class="n">Costo</th>' : ''}</tr>
+      ${R.map(r => `<tr><td>${esc(r.insumo_nombre)}</td><td class="n">${NUM(r.cantidad)} ${esc(r.unidad || '')}</td>${costo ? `<td class="n">${CLP(r.costo_porcion)}</td>` : ''}</tr>`).join('')}
+      ${costo ? `<tr><th>Total</th><th></th><th class="n">${CLP(tot)}</th></tr>` : ''}</table>` : '<p class="muted">Este producto no tiene receta cargada.</p>'}</div>`;
+  } catch (e) { box.innerHTML = `<div class="error">${esc(e.message)}</div>`; }
 }
 
 // ---------- Inicio ----------
