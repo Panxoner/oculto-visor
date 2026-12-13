@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Visor · OCULTO LABS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--negro:#1e1e1e;--verde:#5c8a66;--terracota:#b5623f;--ocre:#9a7a2e;--fondo:#f4f2ee;--linea:#e2ded6;--gris:#6b6760;--blanco:#fff}
+*{box-sizing:border-box}
+body{margin:0;font-family:Montserrat,system-ui,sans-serif;background:var(--fondo);color:var(--negro);font-size:15px;line-height:1.4}
+header{background:var(--negro);color:#fff;padding:14px 16px calc(10px);position:sticky;top:0;z-index:5}
+header .fila{display:flex;align-items:center;gap:12px}
+header svg{height:26px;width:auto}
+header .yo{margin-left:auto;font-size:12px;text-align:right;opacity:.85}
+header button{background:none;border:1px solid #555;color:#fff;border-radius:6px;padding:3px 8px;font:inherit;font-size:12px;margin-top:4px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px}
+nav button{flex:none;background:#2d2d2d;color:#ddd;border:0;border-radius:16px;padding:6px 12px;font:inherit;font-size:13px}
+nav button.on{background:var(--verde);color:#fff}
+main{max-width:860px;margin:0 auto;padding:16px}
+.panel{background:var(--blanco);border:1px solid var(--linea);border-radius:10px;padding:14px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 10px}
+h3{font-size:14px;margin:0 0 8px;color:var(--gris);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
+input,select{width:100%;font:inherit;padding:10px;border:1px solid var(--linea);border-radius:8px;background:#fff}
+.btn{display:block;width:100%;margin-top:14px;background:var(--verde);color:#fff;border:0;border-radius:8px;padding:12px;font:inherit;font-weight:600}
+.filtros{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.filtros label{margin-top:0}
+.areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.area{border:1px solid var(--linea);border-left:6px solid var(--gris);border-radius:8px;padding:10px}
+.area.verde{border-left-color:var(--verde)}.area.amarillo{border-left-color:var(--ocre)}.area.rojo{border-left-color:var(--terracota)}
+.area .n{font-size:22px;font-weight:700}
+.area .s{font-size:12px;color:var(--gris)}
+.alerta{background:#fbeee8;color:#7a3a1f;border-radius:6px;padding:6px 8px;font-size:12px;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--linea);vertical-align:top}
+th{font-size:12px;color:var(--gris);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap}
+.mas{color:var(--terracota);font-weight:600}.menos{color:var(--verde);font-weight:600}
+.muted{color:var(--gris);font-size:13px}
+.error{background:#fbeee8;color:#7a3a1f;border-radius:8px;padding:10px;margin-top:10px}
+.cargando{color:var(--gris);padding:20px 0;text-align:center}
+.tabla-scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<header><div class="fila"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 9 2996 1154"><path fill="#FFFFFF" fill-rule="evenodd" d="M1723.5 1161.4C1685.9 1159.2 1650.8 1154.4 1623.5 1147.8C1607.5 1144.0 1604.9 1143.2 1593.0 1139.4C1570.2 1132.1 1561.3 1128.6 1542.5 1119.3C1528.4 1112.3 1527.2 1110.7 1530.7 1103.7C1533.1 1098.9 1534.5 1095.7 1541.0 1080.5C1542.4 1077.4 1547.7 1065.7 1551.0 1058.5C1552.7 1055.0 1554.0 1051.8 1554.0 1051.5C1554.0 1051.0 1555.2 1048.4 1561.6 1034.5C1562.3 1032.8 1566.5 1023.6 1570.7 1013.9C1580.2 992.6 1581.1 991.0 1583.7 992.7C1588.8 996.1 1615.4 1008.4 1629.0 1013.6C1632.6 1015.0 1637.1 1016.7 1639.0 1017.5C1644.4 1019.5 1663.4 1024.9 1674.0 1027.4C1708.3 1035.4 1746.7 1038.0 1771.0 1034.0C1787.5 1031.3 1799.4 1025.0 1802.6 1017.3C1804.4 1013.2 1804.4 1005.9 1802.6 1001.7C1799.6 994.4 1788.9 987.6 1772.0 982.1C1763.3 979.3 1758.1 978.1 1736.0 973.4C1731.9 972.5 1725.6 971.2 1722.0 970.4C1718.4 969.7 1710.8 968.1 1705.0 966.9C1692.9 964.5 1668.4 958.5 1662.5 956.5C1660.3 955.8 1655.1 954.2 1651.0 953.0C1646.9 951.7 1642.2 950.2 1640.5 949.5C1638.8 948.8 1636.0 947.9 1634.3 947.5C1632.5 947.2 1630.8 946.4 1630.5 945.9C1630.1 945.4 1629.2 945.0 1628.4 945.0C1626.1 945.0 1611.5 937.8 1599.2 930.6C1578.8 918.8 1565.9 907.1 1555.8 891.5C1540.8 868.4 1535.8 849.8 1535.8 818.0C1535.8 807.8 1536.3 797.2 1536.9 794.5C1537.5 791.8 1538.5 787.0 1539.1 784.0C1540.4 777.2 1545.5 762.0 1548.5 756.0C1563.5 726.1 1583.0 705.5 1612.6 688.0C1627.7 679.1 1642.8 672.1 1655.0 668.5C1684.1 660.0 1700.4 656.9 1730.0 654.5C1761.8 651.9 1788.5 652.7 1823.5 657.5C1844.1 660.4 1881.4 668.0 1888.0 670.8C1889.4 671.4 1894.1 673.0 1898.5 674.4C1911.9 678.6 1914.9 679.9 1930.8 687.6C1947.4 695.7 1947.9 696.2 1944.5 702.7C1943.2 705.3 1932.6 730.2 1926.0 746.5C1924.4 750.4 1919.7 761.6 1915.5 771.5C1911.3 781.4 1907.2 791.3 1906.3 793.5C1905.5 795.7 1904.2 798.9 1903.5 800.5C1902.8 802.1 1901.4 805.5 1900.4 808.0C1897.2 816.1 1898.1 816.0 1884.4 809.3C1880.1 807.1 1872.2 803.7 1867.0 801.6C1861.8 799.5 1856.4 797.4 1855.2 796.9C1852.6 795.9 1844.5 793.2 1836.5 790.7C1831.5 789.2 1820.0 786.3 1808.0 783.6C1774.2 776.0 1732.5 777.6 1713.8 787.1C1707.6 790.3 1701.3 797.5 1699.6 803.5C1694.7 820.0 1709.6 831.1 1748.0 839.6C1754.0 841.0 1758.7 841.9 1774.5 844.9C1777.8 845.6 1783.7 846.7 1787.5 847.5C1791.3 848.3 1799.5 849.9 1805.5 851.0C1817.6 853.3 1825.2 855.1 1838.0 858.7C1848.2 861.5 1872.3 869.5 1876.5 871.5C1913.3 888.4 1928.5 899.4 1945.8 921.7C1952.5 930.3 1960.5 947.8 1963.6 960.5C1966.7 973.6 1967.3 979.2 1967.4 997.0C1967.4 1016.3 1966.7 1021.8 1961.7 1038.5C1951.2 1073.9 1924.9 1106.5 1891.0 1126.2C1881.5 1131.8 1861.0 1142.0 1859.4 1142.0C1858.9 1142.0 1857.2 1142.7 1855.6 1143.5C1854.0 1144.4 1851.0 1145.5 1849.1 1145.9C1847.1 1146.4 1844.2 1147.3 1842.5 1147.8C1832.8 1151.2 1818.4 1154.5 1807.0 1156.0C1802.4 1156.6 1798.3 1157.3 1798.0 1157.5C1795.0 1159.3 1738.4 1162.3 1723.5 1161.4ZM2072.0 1155.5C2051.1 1152.4 2035.3 1144.3 2020.9 1129.3C2009.9 1117.8 2004.0 1107.4 1999.7 1092.0C1996.7 1081.0 1996.7 1052.0 1999.7 1041.0C2004.1 1025.0 2010.2 1014.9 2022.7 1002.9C2033.7 992.2 2044.3 986.0 2059.7 981.3C2068.0 978.8 2069.7 978.6 2088.5 978.6C2112.1 978.5 2116.5 979.4 2133.5 987.6C2154.4 997.8 2169.8 1014.7 2176.4 1035.0C2179.8 1045.4 2182.4 1064.7 2181.5 1072.5C2178.1 1100.7 2170.8 1116.5 2154.1 1132.2C2139.2 1146.3 2122.9 1153.9 2102.8 1156.0C2091.0 1157.2 2082.7 1157.1 2072.0 1155.5ZM421.9 1151.6C421.6 1151.2 337.2 1151.0 234.4 1151.0C118.6 1151.0 46.9 1150.6 46.0 1150.0C44.7 1149.2 44.5 1121.1 44.2 908.4C44.1 730.2 44.3 667.4 45.1 666.4C46.1 665.2 59.8 665.0 127.4 665.2L208.5 665.5L209.0 844.0C209.3 942.2 209.6 1022.6 209.8 1022.7C209.9 1022.9 259.2 1023.1 319.2 1023.2L428.5 1023.5L428.8 1074.8C428.9 1102.9 429.4 1126.0 429.8 1126.0C430.7 1126.0 434.7 1118.0 440.0 1105.5C442.5 1099.6 442.8 1098.8 447.3 1089.0C449.2 1084.9 452.6 1077.0 455.0 1071.5C463.6 1051.4 465.8 1046.4 468.0 1041.5C469.0 1039.3 472.6 1031.2 476.0 1023.5C483.0 1007.4 485.4 1002.1 488.1 996.4C489.1 994.1 490.0 992.0 490.0 991.7C490.0 991.3 491.7 987.3 493.9 982.8C496.0 978.2 499.2 971.1 500.9 967.0C502.7 962.9 504.8 957.9 505.7 956.0C507.9 950.8 509.6 947.0 511.9 941.9C513.1 939.4 514.0 937.0 514.0 936.7C514.0 936.4 516.0 931.9 518.4 926.8C520.8 921.7 527.1 907.4 532.5 895.0C537.8 882.6 544.4 867.5 547.2 861.5C549.9 855.5 552.9 848.9 553.7 847.0C556.2 840.9 556.8 839.6 559.4 833.8C560.8 830.7 562.0 827.9 562.0 827.6C562.0 827.3 563.5 823.8 565.4 819.8C572.2 805.0 574.0 800.8 576.5 794.7C577.9 791.3 579.7 787.1 580.5 785.5C581.7 782.9 583.5 778.8 587.0 770.5C587.5 769.4 589.3 765.5 590.9 761.8C592.6 758.1 596.3 749.8 599.1 743.3C601.9 736.8 605.2 729.2 606.5 726.5C607.7 723.8 610.6 717.0 613.0 711.5C615.4 706.0 618.5 698.8 620.0 695.5C621.6 692.2 623.8 687.2 625.0 684.5C628.1 677.3 630.1 673.0 632.1 669.0L633.9 665.5L715.0 665.2L796.0 665.0L798.4 670.2C800.6 674.8 802.4 679.0 806.0 687.5C806.5 688.6 808.5 693.0 810.4 697.3C812.4 701.5 814.0 705.2 814.0 705.5C814.0 705.7 815.8 709.8 818.1 714.7C820.3 719.5 822.5 724.4 823.0 725.5C823.5 726.6 827.5 736.0 832.0 746.5C836.5 757.0 841.3 767.8 842.5 770.5C846.7 779.7 849.0 784.9 849.0 785.4C849.0 785.7 850.6 789.3 852.5 793.4C854.4 797.5 856.0 801.2 856.0 801.5C856.0 801.8 857.4 805.1 859.1 808.8C866.5 824.5 868.1 828.2 874.0 842.0C877.4 850.0 881.2 858.8 882.4 861.5C883.7 864.2 886.8 871.3 889.4 877.1C891.9 882.9 894.7 889.0 895.5 890.6C896.3 892.2 897.0 893.8 897.0 894.2C897.0 894.7 898.3 897.8 899.9 901.2C901.4 904.7 904.7 912.0 907.0 917.5C909.4 923.0 913.3 931.7 915.7 936.8C918.0 941.8 920.0 946.3 920.0 946.6C920.0 947.0 920.9 949.4 922.1 951.9C925.0 958.3 926.5 961.7 929.0 967.5C930.2 970.2 931.7 973.9 932.5 975.5C936.3 983.8 940.3 992.8 946.0 1006.0C949.4 1014.0 953.2 1022.8 954.5 1025.7C955.9 1028.6 960.8 1039.8 965.5 1050.7C970.3 1061.6 975.2 1072.8 976.6 1075.7C977.9 1078.5 979.0 1081.1 979.0 1081.4C979.0 1081.7 980.3 1084.8 981.9 1088.2C983.5 1091.7 986.7 1098.8 989.0 1104.0C991.3 1109.2 993.8 1115.0 994.6 1116.7C995.4 1118.5 996.7 1121.4 997.5 1123.2C998.2 1125.0 999.8 1128.6 1000.9 1131.1C1002.1 1133.6 1003.0 1135.9 1003.0 1136.3C1003.0 1136.6 1004.2 1139.5 1005.6 1142.5C1007.7 1146.9 1008.0 1148.4 1007.1 1149.3C1006.2 1150.2 985.8 1150.6 923.8 1150.7C834.2 1151.0 838.5 1151.3 836.2 1145.3C835.7 1143.8 833.6 1138.4 831.6 1133.5C829.6 1128.5 828.0 1123.8 828.0 1123.0C828.0 1122.2 827.3 1120.6 826.5 1119.6C825.7 1118.5 825.0 1116.9 825.0 1116.1C824.9 1115.2 824.1 1112.7 823.0 1110.5C821.9 1108.3 821.1 1106.0 821.0 1105.4C821.0 1104.8 820.4 1103.0 819.6 1101.4C818.3 1098.5 812.8 1084.7 808.7 1074.0C805.0 1064.0 814.8 1065.0 714.3 1065.1C663.4 1065.1 624.7 1065.5 623.3 1066.1C621.1 1066.9 618.3 1071.8 616.0 1079.0C615.5 1080.4 613.3 1086.2 611.0 1092.0C608.7 1097.8 606.4 1103.8 605.9 1105.5C605.4 1107.2 604.6 1109.4 604.1 1110.5C603.6 1111.6 600.2 1120.2 596.5 1129.7C592.8 1139.1 589.2 1147.8 588.4 1148.9C586.9 1150.9 586.5 1151.0 508.3 1151.0C465.1 1151.0 428.1 1151.3 426.1 1151.6C424.1 1151.9 422.2 1151.9 421.9 1151.6ZM1030.0 1150.1L1027.5 1149.4L1027.2 907.7L1027.0 666.0L1029.3 665.5C1030.6 665.1 1099.3 665.0 1182.0 665.2C1341.7 665.6 1336.2 665.4 1360.0 670.1C1382.9 674.6 1384.8 675.1 1403.0 681.5C1411.1 684.4 1430.6 694.9 1437.6 700.2C1447.1 707.2 1461.7 722.2 1466.8 730.0C1473.1 739.5 1479.6 753.4 1482.2 762.5C1484.2 769.6 1484.4 772.9 1484.5 792.0C1484.5 814.7 1484.3 815.9 1478.9 831.0C1474.1 844.1 1463.5 861.5 1455.0 870.1C1449.7 875.4 1433.3 888.3 1428.1 891.1C1424.8 893.0 1422.0 895.0 1422.0 895.7C1422.0 896.6 1433.7 903.0 1435.5 903.0C1437.0 903.0 1453.2 913.0 1459.9 918.1C1479.9 933.3 1492.4 949.2 1500.6 970.2C1506.1 984.4 1508.4 997.8 1508.4 1016.5C1508.4 1033.0 1507.4 1040.1 1502.7 1055.0C1494.2 1082.7 1470.8 1108.6 1440.5 1123.8C1428.6 1129.8 1427.5 1130.3 1411.0 1135.9C1399.4 1139.9 1378.9 1144.5 1366.5 1146.0C1361.5 1146.6 1356.6 1147.3 1355.6 1147.7C1349.7 1149.5 1297.3 1150.3 1172.5 1150.5C1095.5 1150.7 1031.4 1150.5 1030.0 1150.1ZM1306.0 1033.5C1322.3 1030.6 1333.5 1023.7 1338.5 1013.3C1341.0 1008.1 1341.3 1006.4 1341.3 997.5C1341.4 988.8 1341.0 986.8 1338.8 982.0C1335.3 974.6 1330.1 969.8 1321.0 965.7C1309.5 960.5 1303.4 960.0 1243.9 960.0C1196.8 960.0 1191.1 960.2 1190.6 961.6C1189.5 964.4 1189.9 1031.0 1191.0 1033.1C1192.0 1034.9 1193.7 1035.0 1244.8 1035.0C1287.0 1035.0 1299.2 1034.7 1306.0 1033.5ZM759.0 946.5C759.0 945.6 755.0 934.0 754.1 932.2C753.6 931.3 751.7 926.5 749.9 921.5C748.2 916.5 744.5 907.1 741.8 900.5C739.1 893.9 736.4 887.1 735.9 885.3C735.4 883.5 734.3 880.8 733.5 879.3C732.7 877.8 732.0 876.0 732.0 875.3C732.0 874.6 731.3 872.6 730.6 870.8C729.8 869.0 728.0 864.6 726.6 861.0C717.0 835.5 714.6 830.0 713.1 830.0C712.6 830.0 711.2 832.6 710.0 835.8C706.0 846.2 705.2 848.4 702.5 855.5C701.0 859.4 697.9 867.5 695.5 873.5C690.2 887.0 686.6 896.5 683.3 905.0C682.0 908.6 680.3 913.1 679.5 915.0C668.0 944.9 667.9 945.0 668.5 946.1C669.1 947.0 759.0 947.4 759.0 946.5ZM1278.8 850.0C1301.4 847.5 1313.6 839.5 1317.5 824.5C1319.3 817.6 1319.3 813.2 1317.6 805.9C1315.9 799.0 1312.7 794.1 1306.9 789.6C1295.5 780.8 1282.7 779.0 1230.3 779.0C1193.5 779.0 1192.0 779.1 1191.0 780.9C1189.5 783.8 1189.6 848.2 1191.2 849.8C1192.7 851.3 1264.7 851.5 1278.8 850.0ZM2688.5 519.4C2672.5 518.1 2658.1 516.0 2646.6 513.5C2638.2 511.6 2617.0 505.5 2612.0 503.5C2610.1 502.8 2604.2 500.5 2599.0 498.5C2587.6 494.0 2569.5 485.1 2563.4 481.0C2560.9 479.4 2558.7 478.0 2558.5 478.0C2557.7 478.0 2541.9 467.1 2535.5 462.1C2524.5 453.4 2502.5 431.4 2494.6 421.0C2473.8 393.9 2460.8 368.4 2451.1 335.5C2440.4 299.1 2439.5 247.1 2448.9 205.9C2454.4 181.8 2465.7 155.3 2480.4 132.5C2507.7 89.7 2545.7 57.7 2593.0 37.5C2613.2 28.9 2649.1 18.0 2657.3 18.0C2658.7 18.0 2661.1 17.5 2662.6 17.0C2664.1 16.4 2670.3 15.5 2676.4 15.0C2682.5 14.5 2693.1 13.6 2700.0 13.0C2714.4 11.7 2726.6 12.1 2756.0 14.8C2774.5 16.5 2799.9 21.8 2815.5 27.2C2845.1 37.4 2865.2 47.3 2886.5 61.8C2900.2 71.2 2908.0 77.9 2922.0 91.9C2936.8 106.9 2947.5 120.2 2956.7 135.5C2965.3 149.8 2976.0 171.1 2976.0 174.0C2976.0 174.5 2976.4 175.8 2977.0 176.8C2981.4 184.5 2988.1 213.0 2990.9 235.7C2995.1 269.2 2992.5 304.6 2983.8 335.5C2981.1 345.0 2976.2 359.7 2974.3 364.0C2959.1 398.1 2943.8 420.2 2917.9 445.5C2900.2 462.8 2892.3 468.7 2868.5 482.8C2851.8 492.6 2838.5 498.4 2814.8 506.4C2779.2 518.2 2732.0 523.1 2688.5 519.4ZM847.5 519.5C847.0 519.3 840.4 518.9 833.0 518.7C795.6 517.4 755.3 507.4 719.0 490.2C706.7 484.4 686.4 471.6 673.2 461.3C663.2 453.5 641.1 431.7 634.9 423.5C622.3 407.0 615.6 396.3 607.5 380.2C595.1 355.4 588.6 333.9 583.5 300.3C581.4 286.4 581.4 244.5 583.5 231.1C587.6 205.0 590.2 193.6 595.5 179.5C596.9 175.7 598.5 171.4 598.9 170.0C600.4 165.6 607.2 150.7 610.8 144.0C627.8 112.2 655.6 81.3 686.5 59.8C691.3 56.5 713.8 43.0 714.5 43.0C714.8 43.0 727.6 37.2 734.5 33.9C739.9 31.4 765.8 22.9 775.1 20.7C802.2 14.2 821.7 12.0 853.5 12.0C880.5 12.0 891.7 12.8 915.0 16.7C928.5 18.9 951.2 24.7 959.0 27.8C960.4 28.4 964.0 29.8 967.0 31.0C970.0 32.1 973.4 33.5 974.5 34.0C975.6 34.5 979.3 36.1 982.7 37.5C995.7 42.8 1012.1 52.6 1028.4 64.9C1043.6 76.3 1069.1 102.0 1071.6 108.3C1071.9 109.1 1070.7 111.0 1068.8 112.7C1062.6 118.4 1046.7 132.5 1036.5 141.5C1018.2 157.6 994.4 178.7 991.4 181.6C983.1 189.6 972.6 198.6 970.4 199.4C968.3 200.3 966.7 199.1 953.3 185.9C945.2 177.9 936.0 169.8 933.0 167.8C922.7 161.1 913.6 155.8 910.0 154.4C908.1 153.7 904.0 152.2 901.0 151.0C889.7 146.6 868.7 143.7 855.5 144.6C846.1 145.2 830.7 148.0 823.0 150.4C815.2 152.8 801.8 159.6 794.2 165.0C784.6 171.7 776.2 180.4 769.4 190.7C763.9 199.0 756.0 214.7 756.0 217.5C756.0 218.3 755.4 220.4 754.6 222.2C750.1 233.0 747.9 256.1 749.2 278.2C750.5 302.0 757.0 321.6 769.5 340.4C780.1 356.3 792.7 367.1 810.5 375.5C827.1 383.2 840.3 386.0 861.1 386.0C883.7 386.0 898.1 382.7 916.5 373.2C932.0 365.2 944.1 355.6 960.0 338.8C964.0 334.5 967.9 331.0 968.7 331.0C970.1 331.0 998.2 355.2 1002.5 360.0C1003.6 361.2 1006.8 364.0 1009.5 366.0C1012.2 368.1 1016.8 371.9 1019.5 374.5C1022.2 377.2 1030.3 384.5 1037.5 390.8C1044.7 397.2 1055.1 406.4 1060.8 411.4C1067.4 417.3 1071.0 421.2 1071.0 422.5C1071.0 423.7 1067.5 428.6 1063.2 433.5C1042.6 457.1 1017.5 476.2 989.0 490.2C973.5 497.8 971.3 498.6 948.5 506.5C936.6 510.6 912.5 515.3 893.0 517.4C879.0 518.9 849.5 520.2 847.5 519.5ZM1312.0 519.1C1273.5 516.2 1244.2 508.8 1214.1 494.4C1199.7 487.5 1194.4 484.2 1180.5 473.9C1172.5 468.0 1153.4 449.6 1146.7 441.5C1142.3 436.1 1130.2 417.4 1127.2 411.4C1122.7 402.5 1119.0 394.4 1119.0 393.6C1119.0 393.1 1118.4 391.4 1117.6 389.7C1114.4 382.4 1109.7 366.6 1107.0 354.5C1101.2 327.7 1101.6 338.7 1101.3 175.5C1101.1 93.0 1101.4 24.9 1101.8 24.2C1102.5 23.2 1119.5 23.0 1183.5 23.0C1227.9 23.0 1264.6 23.2 1264.9 23.6C1265.2 23.9 1265.7 88.4 1266.0 166.8C1266.6 317.4 1266.5 316.8 1271.2 333.5C1277.1 354.8 1288.0 369.3 1305.0 378.4C1315.9 384.2 1324.0 386.0 1340.3 386.0C1359.1 386.0 1368.8 383.3 1381.6 374.3C1396.3 364.2 1404.6 350.4 1410.3 327.0C1412.3 318.6 1412.4 316.0 1412.9 171.8C1413.3 70.9 1413.8 24.8 1414.6 24.0C1415.3 23.3 1440.5 23.1 1495.6 23.2L1575.5 23.5L1575.8 162.0C1576.1 296.8 1575.7 319.7 1573.0 337.0C1568.8 362.9 1563.4 381.9 1554.4 401.7C1553.6 403.4 1553.0 405.0 1553.0 405.3C1553.0 406.3 1543.2 422.9 1537.4 431.6C1534.1 436.4 1526.3 445.8 1520.0 452.3C1496.8 476.5 1476.8 489.9 1447.0 501.5C1425.5 509.8 1411.8 513.2 1382.0 517.5C1369.5 519.2 1327.2 520.2 1312.0 519.1ZM248.5 518.4C246.8 518.2 241.0 517.6 235.5 517.0C218.5 515.1 202.1 512.0 187.0 507.8C179.0 505.6 172.1 503.4 171.6 502.9C171.0 502.4 170.0 502.0 169.3 502.0C165.2 502.0 134.5 488.3 122.7 481.2C118.4 478.6 114.1 476.0 113.2 475.5C85.3 458.7 55.4 429.0 36.5 399.3C21.2 375.1 6.1 337.2 3.5 316.0C3.1 313.0 2.1 309.3 1.4 307.8C0.3 305.6 0.0 297.1 0.0 264.7C0.0 237.9 0.4 224.0 1.1 223.3C1.6 222.8 2.7 218.5 3.5 213.9C9.0 180.8 26.5 142.4 50.5 110.9C58.2 100.8 83.5 76.1 94.5 67.8C106.7 58.7 122.6 48.7 134.0 43.1C147.2 36.5 152.7 34.1 164.0 29.9C183.6 22.7 199.6 18.5 217.5 15.9C221.3 15.4 226.8 14.4 229.5 13.9C243.6 10.9 297.9 10.7 315.0 13.5C319.7 14.3 326.6 15.4 330.5 15.9C340.3 17.3 347.3 18.6 356.0 20.9C365.6 23.4 385.2 29.9 386.4 31.1C387.0 31.6 388.0 32.0 388.8 32.0C392.5 32.0 423.8 47.8 436.5 56.1C468.9 77.2 492.9 101.9 514.6 136.5C519.7 144.6 529.4 163.8 531.1 169.0C531.5 170.4 532.8 174.0 534.0 177.0C537.9 187.0 542.2 202.8 545.0 217.5C547.5 231.2 548.0 234.9 548.5 246.8C550.0 281.4 548.0 303.2 540.8 330.5C534.0 356.2 530.0 366.0 516.0 391.4C507.6 406.5 496.1 421.7 481.3 437.1C465.8 453.2 448.9 467.1 434.8 475.5C411.1 489.7 394.5 497.3 370.8 505.0C349.4 511.9 334.0 514.9 302.5 518.0C294.1 518.9 255.3 519.1 248.5 518.4ZM2135.0 509.3C2131.4 509.1 2128.1 508.4 2127.5 507.9C2126.8 507.2 2126.6 447.1 2126.9 330.1C2127.2 180.7 2127.0 153.1 2125.9 152.4C2125.1 151.9 2093.0 151.3 2054.5 151.0L1984.5 150.5L1984.5 87.5L1984.5 24.5L2208.5 24.2C2418.2 24.0 2432.6 24.1 2433.8 25.7C2435.7 28.3 2435.6 148.3 2433.7 149.9C2432.7 150.7 2412.0 151.1 2362.4 151.2L2292.5 151.5L2292.0 329.5C2291.7 427.4 2291.1 508.1 2290.7 508.8C2290.1 509.7 2274.1 510.0 2215.7 509.8C2174.9 509.7 2138.6 509.5 2135.0 509.3ZM1645.2 507.8C1643.7 506.3 1643.4 24.5 1644.9 23.5C1646.1 22.8 1770.5 23.0 1791.5 23.7C1799.8 24.0 1807.1 24.7 1807.8 25.2C1808.7 26.0 1809.0 62.7 1809.0 202.4C1809.0 299.2 1809.4 379.1 1809.8 379.7C1810.4 380.7 1833.8 381.0 1919.1 381.2L2027.5 381.5L2027.5 445.0L2027.5 508.5L1837.0 508.8C1689.6 508.9 1646.1 508.7 1645.2 507.8ZM2746.5 383.7C2777.4 374.4 2798.6 357.1 2811.9 330.3C2817.7 318.7 2820.3 311.7 2823.2 299.5C2826.3 286.9 2826.5 249.1 2823.6 236.0C2820.8 223.1 2814.7 207.1 2808.7 196.5C2797.0 176.1 2774.3 158.3 2750.5 150.8C2731.0 144.6 2704.1 144.6 2684.4 150.8C2670.4 155.2 2654.0 165.0 2643.2 175.4C2628.5 189.4 2617.0 211.5 2611.6 236.0C2609.5 245.5 2608.5 272.4 2609.8 285.0C2612.8 313.6 2623.1 336.9 2640.9 355.4C2650.3 365.1 2657.8 370.5 2670.0 376.4C2688.2 385.3 2696.7 387.0 2720.5 386.5C2736.0 386.2 2739.6 385.8 2746.5 383.7ZM294.6 384.1C332.6 376.1 358.4 354.2 374.0 316.5C384.7 290.5 385.6 249.2 376.1 220.2C369.7 200.9 362.2 188.3 349.0 175.0C328.9 154.8 303.7 144.5 274.0 144.5C254.2 144.5 241.3 147.6 223.8 156.6C203.3 167.3 188.4 182.8 178.0 204.6C172.3 216.5 172.4 216.4 170.1 225.5C164.4 248.7 163.5 267.8 167.1 289.7C169.4 304.2 170.7 309.0 175.7 320.9C187.5 349.2 209.4 369.8 239.0 380.4C254.8 386.0 278.2 387.6 294.6 384.1Z"/></svg><div class="yo" id="yo"></div></div><nav id="menu" hidden></nav></header>
+<main id="app"><div class="cargando">Cargando…</div></main>
+<script>
+// Visor OCULTO LABS · solo lectura. Habla solo con la puerta (Edge Function `visor`); no guarda datos en el equipo salvo el pase de 12 h.
+const PUERTA = 'https://icjrmkyixfwbscaywook.supabase.co/functions/v1/visor';
+const MODULOS = [
+  { id: 'cierres', nombre: 'Cierres', vista: vCierres },
+  { id: 'ventas', nombre: 'Ventas', vista: pronto },
+  { id: 'forecast', nombre: 'Proyección', vista: pronto },
+  { id: 'produccion', nombre: 'Producción', vista: pronto },
+  { id: 'compras', nombre: 'Compras', vista: pronto },
+  { id: 'inventarios', nombre: 'Inventarios', vista: pronto },
+  { id: 'carta', nombre: 'Carta y recetas', vista: pronto },
+];
+const S = { yo: null, mod: null, local: null, periodo: null, cache: {} };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CLP = n => n == null ? '—' : '$' + Math.round(n).toLocaleString('es-CL');
+const PCT = n => n == null ? '—' : (+n).toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+const NUM = n => n == null ? '—' : (+n).toLocaleString('es-CL', { maximumFractionDigits: 1 });
+const MES = d => new Date(d + 'T12:00:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'short' });
+
+async function puerta(cuerpo) {
+  const r = await fetch(PUERTA, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { salir('Tu sesión venció. Vuelve a entrar.'); throw new Error('sesion'); }
+  if (!r.ok) throw new Error(j.error || 'No se pudo leer.');
+  return j;
+}
+async function leer(vista, filtros) {
+  const k = vista + JSON.stringify(filtros || {});
+  if (!S.cache[k]) S.cache[k] = puerta({ accion: 'datos', pase: S.yo.pase, vista, filtros }).then(j => j.filas).catch(e => { delete S.cache[k]; throw e; });
+  return S.cache[k];
+}
+
+// ---------- Login ----------
+function vLogin(msg) {
+  $('#menu').hidden = true; $('#yo').innerHTML = '';
+  $('#app').innerHTML = `<div class="panel"><h2>Entrar</h2>
+    <p class="muted">Usa el teléfono con que te registraron y tu PIN de 6 dígitos.</p>
+    <form id="f-login"><label for="tel">Teléfono</label><input id="tel" inputmode="tel" autocomplete="tel" placeholder="56 9 1234 5678" required>
+    <label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required>
+    <button class="btn" type="submit">Entrar</button></form>${msg ? `<div class="error">${esc(msg)}</div>` : ''}</div>`;
+  $('#f-login').onsubmit = async ev => {
+    ev.preventDefault();
+    const b = ev.target.querySelector('button'); b.disabled = true; b.textContent = 'Entrando…';
+    try {
+      const j = await puerta({ accion: 'login', telefono: $('#tel').value, pin: $('#pin').value });
+      if (!j.ok) return vLogin({ bloqueado: 'Demasiados intentos. Espera 15 minutos.', datos_incorrectos: 'Teléfono o PIN incorrectos.' }[j.motivo] || 'No tienes acceso al visor.');
+      S.yo = j; sessionStorage.setItem('visor', JSON.stringify(j)); iniciar();
+    } catch (e) { vLogin('No se pudo conectar. Revisa tu internet.'); }
+  };
+}
+function salir(msg) { sessionStorage.removeItem('visor'); S.yo = null; S.cache = {}; vLogin(msg); }
+
+// ---------- Menú ----------
+function iniciar() {
+  const mods = MODULOS.filter(m => (S.yo.modulos || []).includes(m.id));
+  $('#yo').innerHTML = `${esc(S.yo.nombre)}<br><span>${esc(S.yo.perfil)}</span><br><button id="salir">Salir</button>`;
+  $('#salir').onclick = () => salir();
+  if (!mods.length) { $('#app').innerHTML = '<div class="panel">Tu perfil todavía no tiene módulos en el visor.</div>'; return; }
+  S.local = S.local || (S.yo.locales || [])[0];
+  S.mod = mods.find(m => m.id === S.mod) ? S.mod : mods[0].id;
+  const menu = $('#menu'); menu.hidden = false;
+  menu.innerHTML = mods.map(m => `<button data-m="${m.id}" class="${m.id === S.mod ? 'on' : ''}">${esc(m.nombre)}</button>`).join('');
+  menu.querySelectorAll('button').forEach(b => b.onclick = () => { S.mod = b.dataset.m; iniciar(); });
+  mods.find(m => m.id === S.mod).vista();
+}
+function selLocal() {
+  const L = S.yo.locales || [];
+  return `<div><label for="s-local">Local</label><select id="s-local">${L.map(l => `<option ${l === S.local ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
+}
+function bindLocal(f) { const s = $('#s-local'); if (s) s.onchange = () => { S.local = s.value; S.periodo = null; f(); }; }
+function pronto() { $('#app').innerHTML = '<div class="panel"><h2>Muy pronto</h2><p class="muted">Este módulo se está pasando al visor.</p></div>'; }
+function falla(e) { if (e.message !== 'sesion') $('#app').innerHTML = `<div class="error">${esc(e.message)}</div>`; }
+
+// ---------- Cierres ----------
+async function vCierres() {
+  $('#app').innerHTML = '<div class="cargando">Leyendo cierres…</div>';
+  try {
+    const P = await leer('periodos', { local: S.local });
+    const EST = e => e === 'validado' ? 'cerrado' : 'en revisión';
+    if (!P.length) { $('#app').innerHTML = `<div class="panel"><div class="filtros">${selLocal()}</div><p class="muted">Todavía no hay cierres de ${esc(S.local)}.</p></div>`; bindLocal(vCierres); return; }
+    if (!P.find(p => String(p.id) === String(S.periodo))) S.periodo = P[0].id;
+    const per = P.find(p => String(p.id) === String(S.periodo));
+    const [R, I] = await Promise.all([leer('cierre_resumen', { local: S.local, periodo_id: S.periodo }), leer('cierre_insumo', { local: S.local, periodo_id: S.periodo })]);
+    const montos = R.some(r => r.real_valor != null);
+    const sem = pp => pp == null ? '' : Math.abs(pp) <= 2 ? 'verde' : Math.abs(pp) <= 4 ? 'amarillo' : 'rojo';
+    const areas = R.filter(r => r.area).map(r => `<div class="area ${sem(r.brecha_pp)}">
+        <div class="s">${esc(r.area)}</div><div class="n">${PCT(r.real_pct)}</div>
+        <div class="s">Esperado según recetas: ${PCT(r.teorico_pct)} · diferencia ${r.brecha_pp == null ? '—' : (r.brecha_pp > 0 ? '+' : '') + NUM(r.brecha_pp) + ' pts'}</div>
+        ${montos ? `<div class="s">Gastado ${CLP(r.real_valor)} de ${CLP(r.teorico_valor)} esperado · venta ${CLP(r.venta)}</div>` : ''}
+        ${r.brecha_pp != null && r.brecha_pp < 0 ? '<div class="alerta">Se usó menos de lo que dicen las recetas: revisar conteo, recetas o compras.</div>' : ''}</div>`).join('');
+    // brecha_valor = usado − esperado (positivo = se usó más). Las cantidades no son comparables (conteo en formato, compras en GR/ML), por eso se muestra en pesos.
+    const top = I.filter(i => i.brecha_valor != null).sort((a, b) => Math.abs(b.brecha_valor) - Math.abs(a.brecha_valor)).slice(0, 20);
+    const filas = top.map(i => `<tr><td>${esc(i.insumo)}<div class="muted">${esc(i.area || '')}${i.proveedor ? ' · ' + esc(i.proveedor) : ''}${i.motivo ? ' · ' + esc(String(i.motivo).replace(/_/g, ' ')) : ''}</div></td>
+        <td class="n">${CLP(i.uso_teorico_valor)}</td><td class="n">${CLP(i.uso_real_valor)}</td>
+        <td class="n ${i.brecha_valor > 0 ? 'mas' : 'menos'}">${CLP(i.brecha_valor)}</td></tr>`).join('');
+    $('#app').innerHTML = `<div class="panel"><div class="filtros">${selLocal()}<div><label for="s-per">Período</label><select id="s-per">${P.map(p => `<option value="${p.id}" ${String(p.id) === String(S.periodo) ? 'selected' : ''}>${esc(p.tipo || '')} ${MES(p.desde)} – ${MES(p.hasta)} (${EST(p.estado)})</option>`).join('')}</select></div></div></div>
+      <div class="panel"><h2>Costo de insumos sobre la venta</h2><p class="muted">${esc(S.local)} · ${MES(per.desde)} al ${MES(per.hasta)} · ${EST(per.estado)}. Verde: diferencia hasta 2 pts · ocre: hasta 4 · terracota: más de 4.</p><div class="areas">${areas || '<p class="muted">Sin datos por área.</p>'}</div></div>
+      <div class="panel"><h3>Insumos con más diferencia</h3><p class="muted">Positivo = se usó más de lo que dicen las recetas.</p>
+      <div class="tabla-scroll"><table><tr><th>Insumo</th><th class="n">Esperado</th><th class="n">Usado</th><th class="n">Diferencia</th></tr>${montos ? (filas || '<tr><td colspan="4" class="muted">Sin insumos con diferencia.</td></tr>') : '<tr><td colspan="4" class="muted">Tu perfil no ve montos.</td></tr>'}</table></div></div>`;
+    bindLocal(vCierres);
+    $('#s-per').onchange = e => { S.periodo = e.target.value; vCierres(); };
+  } catch (e) { falla(e); }
+}
+
+// ---------- Inicio ----------
+try { S.yo = JSON.parse(sessionStorage.getItem('visor') || 'null'); } catch (e) { }
+if (S.yo && S.yo.pase && +S.yo.pase.split('.')[1] * 1000 > Date.now()) iniciar(); else vLogin();
+</script>
+</body>
+</html>
