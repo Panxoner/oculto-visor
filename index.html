@@ -129,12 +129,15 @@ async function vCierres() {
     const P = await leer('periodos', { local: S.local });
     const EST = e => e === 'validado' ? 'cerrado' : 'en revisión';
     if (!P.length) { $('#app').innerHTML = `<div class="panel"><div class="filtros">${selLocal()}</div><p class="muted">Todavía no hay cierres de ${esc(S.local)}.</p></div>`; bindLocal(vCierres); return; }
-    if (!P.find(p => String(p.id) === String(S.periodo))) S.periodo = P[0].id;
+    // Por defecto: el período más reciente que ya terminó (el mes en curso todavía no tiene cálculo).
+    const hoy = new Date().toISOString().slice(0, 10);
+    if (!P.find(p => String(p.id) === String(S.periodo))) S.periodo = (P.find(p => p.hasta < hoy) || P[0]).id;
     const per = P.find(p => String(p.id) === String(S.periodo));
     const [R, I] = await Promise.all([leer('cierre_resumen', { local: S.local, periodo_id: S.periodo }), leer('cierre_insumo', { local: S.local, periodo_id: S.periodo })]);
     const montos = R.some(r => r.real_valor != null);
     const sem = pp => pp == null ? '' : Math.abs(pp) <= 2 ? 'verde' : Math.abs(pp) <= 4 ? 'amarillo' : 'rojo';
-    const areas = R.filter(r => r.area).map(r => `<div class="area ${sem(r.brecha_pp)}">
+    const ordenA = a => a === 'TOTAL' ? 0 : a === 'Sin área' ? 2 : 1;
+    const areas = R.filter(r => r.area).sort((a, b) => ordenA(a.area) - ordenA(b.area) || String(a.area).localeCompare(String(b.area), 'es')).map(r => `<div class="area ${sem(r.brecha_pp)}">
         <div class="s">${esc(r.area)}</div><div class="n">${PCT(r.real_pct)}</div>
         <div class="s">Esperado según recetas: ${PCT(r.teorico_pct)} · diferencia ${r.brecha_pp == null ? '—' : (r.brecha_pp > 0 ? '+' : '') + NUM(r.brecha_pp) + ' pts'}</div>
         ${montos ? `<div class="s">Gastado ${CLP(r.real_valor)} de ${CLP(r.teorico_valor)} esperado · venta ${CLP(r.venta)}</div>` : ''}
@@ -145,7 +148,7 @@ async function vCierres() {
         <td class="n">${CLP(i.uso_teorico_valor)}</td><td class="n">${CLP(i.uso_real_valor)}</td>
         <td class="n ${i.brecha_valor > 0 ? 'mas' : 'menos'}">${CLP(i.brecha_valor)}</td></tr>`).join('');
     $('#app').innerHTML = `<div class="panel"><div class="filtros">${selLocal()}<div><label for="s-per">Período</label><select id="s-per">${P.map(p => `<option value="${p.id}" ${String(p.id) === String(S.periodo) ? 'selected' : ''}>${esc(p.tipo || '')} ${MES(p.desde)} – ${MES(p.hasta)} (${EST(p.estado)})</option>`).join('')}</select></div></div></div>
-      <div class="panel"><h2>Costo de insumos sobre la venta</h2><p class="muted">${esc(S.local)} · ${MES(per.desde)} al ${MES(per.hasta)} · ${EST(per.estado)}. Verde: diferencia hasta 2 pts · ocre: hasta 4 · terracota: más de 4.</p><div class="areas">${areas || '<p class="muted">Sin datos por área.</p>'}</div></div>
+      <div class="panel"><h2>Costo de insumos sobre la venta</h2><p class="muted">${esc(S.local)} · ${MES(per.desde)} al ${MES(per.hasta)} · ${EST(per.estado)}. Verde: diferencia hasta 2 pts · ocre: hasta 4 · terracota: más de 4.</p><div class="areas">${areas || '<p class="muted">Este período todavía no tiene el cálculo del cierre. Elige otro período arriba.</p>'}</div></div>
       <div class="panel"><h3>Insumos con más diferencia</h3><p class="muted">Positivo = se usó más de lo que dicen las recetas.</p>
       <div class="tabla-scroll"><table><tr><th>Insumo</th><th class="n">Esperado</th><th class="n">Usado</th><th class="n">Diferencia</th></tr>${montos ? (filas || '<tr><td colspan="4" class="muted">Sin insumos con diferencia.</td></tr>') : '<tr><td colspan="4" class="muted">Tu perfil no ve montos.</td></tr>'}</table></div></div>`;
     bindLocal(vCierres);
