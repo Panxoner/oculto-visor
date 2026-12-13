@@ -55,6 +55,7 @@ const MODULOS = [
   { id: 'cierres', nombre: 'Cierres', vista: vCierres },
   { id: 'ventas', nombre: 'Ventas', vista: vVentas },
   { id: 'forecast', nombre: 'Proyección', vista: vProyeccion },
+  { id: 'uso_insumo', nombre: 'Uso de insumos', vista: vUso },
   { id: 'produccion', nombre: 'Producción', vista: vProduccion },
   { id: 'compras', nombre: 'Compras', vista: vCompras },
   { id: 'inventarios', nombre: 'Inventarios', vista: vInventarios },
@@ -304,6 +305,46 @@ async function verReceta(id, nombre) {
       ${R.map(r => `<tr><td>${esc(r.insumo_nombre)}</td><td class="n">${NUM(r.cantidad)} ${esc(r.unidad || '')}</td>${costo ? `<td class="n">${CLP(r.costo_porcion)}</td>` : ''}</tr>`).join('')}
       ${costo ? `<tr><th>Total</th><th></th><th class="n">${CLP(tot)}</th></tr>` : ''}</table>` : '<p class="muted">Este producto no tiene receta cargada.</p>'}</div>`;
   } catch (e) { box.innerHTML = `<div class="error">${esc(e.message)}</div>`; }
+}
+
+// ---------- Uso de insumos (teórico, motor del cierre) ----------
+const CANT = (n, u) => { u = String(u || '').toUpperCase(); if (n == null) return '—';
+  if ((u === 'GR' || u === 'G') && Math.abs(n) >= 1000) return NUM(n / 1000) + ' kg';
+  if ((u === 'ML' || u === 'CC') && Math.abs(n) >= 1000) return NUM(n / 1000) + ' L';
+  return NUM(n) + ' ' + (u === 'GR' ? 'g' : u === 'ML' ? 'ml' : u === 'UN' ? 'un.' : u.toLowerCase()); };
+async function vUso() {
+  const hoy = HOY(), ayer = SUMA_DIAS(hoy, -1);
+  if (!S.uD) { S.uD = ayer; S.uH = ayer; }
+  const rapidos = [['Ayer', ayer, ayer], ['Últimos 7 días', SUMA_DIAS(hoy, -7), ayer], ['Semana pasada', SUMA_DIAS(LUNES(hoy), -7), SUMA_DIAS(LUNES(hoy), -1)],
+    ['Mes pasado', SUMA_DIAS(hoy.slice(0, 7) + '-01', -1).slice(0, 7) + '-01', SUMA_DIAS(hoy.slice(0, 7) + '-01', -1)], ['Este mes', hoy.slice(0, 7) + '-01', ayer]];
+  const cab = `<div class="panel"><div class="filtros">${selLocal()}<div></div>
+    <div><label for="u-d">Desde</label><input type="date" id="u-d" value="${S.uD}" max="${hoy}"></div><div><label for="u-h">Hasta</label><input type="date" id="u-h" value="${S.uH}" max="${hoy}"></div></div>
+    <nav style="padding-top:10px">${rapidos.map((r, i) => `<button data-r="${i}" class="${r[1] === S.uD && r[2] === S.uH ? 'on' : ''}">${r[0]}</button>`).join('')}</nav></div>`;
+  $('#app').innerHTML = cab + '<div class="cargando">Calculando uso de insumos…</div>';
+  const bind = () => {
+    bindLocal(vUso);
+    $('#u-d').onchange = e => { S.uD = e.target.value; if (S.uH < S.uD) S.uH = S.uD; vUso(); };
+    $('#u-h').onchange = e => { S.uH = e.target.value; if (S.uD > S.uH) S.uD = S.uH; vUso(); };
+    document.querySelectorAll('nav button[data-r]').forEach(b => b.onclick = () => { const r = rapidos[+b.dataset.r]; S.uD = r[1]; S.uH = r[2]; vUso(); });
+  };
+  bind();
+  try {
+    const F = await leer('uso_insumo', { local: S.local, desde: S.uD, hasta: S.uH });
+    const dias = Math.round((new Date(S.uH) - new Date(S.uD)) / 864e5) + 1;
+    if (!F.length) { $('#app').innerHTML = cab + `<div class="panel muted">Sin venta en esas fechas, así que no hay uso de insumos.</div>`; bind(); return; }
+    const areas = [...new Set(F.map(r => r.area || 'Sin área'))].sort();
+    const q = (S.qUso || '').toLowerCase();
+    const X = F.filter(r => (!S.area || (r.area || 'Sin área') === S.area) && (!q || String(r.insumo).toLowerCase().includes(q) || String(r.proveedor || '').toLowerCase().includes(q)));
+    const montos = F.some(r => r.valor != null), total = X.reduce((t, r) => t + (+r.valor || 0), 0);
+    $('#app').innerHTML = cab + `<div class="panel"><div class="filtros">${selArea(areas, S.area)}<div><label for="q-uso">Buscar insumo o proveedor</label><input id="q-uso" value="${esc(S.qUso || '')}" placeholder="Ej: palta, limón"></div></div></div>
+      <div class="panel"><h2>Uso teórico ${dias === 1 ? 'del ' + MES(S.uD) : 'del ' + MES(S.uD) + ' al ' + MES(S.uH)}</h2>
+      <p class="muted">Lo que debió usarse según lo vendido y las recetas (con subrecetas). ${X.length} insumos${montos ? ' · ' + CLP(total) : ''}${dias > 1 ? ` · promedio por día = total ÷ ${dias}` : ''}.</p>
+      <div class="tabla-scroll"><table><tr><th>Insumo</th><th class="n">Uso</th>${dias > 1 ? '<th class="n">Por día</th>' : ''}${montos ? '<th class="n">Costo</th>' : ''}</tr>
+      ${X.slice(0, 300).map(r => `<tr><td>${esc(r.insumo)}<div class="muted">${esc(r.area || '')}${r.proveedor ? ' · ' + esc(r.proveedor) : ''}</div></td><td class="n">${CANT(+r.uso, r.unidad)}</td>${dias > 1 ? `<td class="n">${CANT(r.uso / dias, r.unidad)}</td>` : ''}${montos ? `<td class="n">${CLP(r.valor)}</td>` : ''}</tr>`).join('')}</table></div></div>`;
+    bind();
+    $('#s-area').onchange = e => { S.area = e.target.value; vUso(); };
+    const qi = $('#q-uso'); qi.oninput = () => { clearTimeout(S.tq); S.tq = setTimeout(() => { S.qUso = qi.value; vUso().then(() => { const n = $('#q-uso'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 300); };
+  } catch (e) { falla(e); }
 }
 
 // ---------- Inicio ----------
