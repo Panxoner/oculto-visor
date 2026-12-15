@@ -43,6 +43,29 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .error{background:#fbeee8;color:#7a3a1f;border-radius:8px;padding:10px;margin-top:10px}
 .cargando{color:var(--gris);padding:20px 0;text-align:center}
 .tabla-scroll{overflow-x:auto}
+.preg{background:var(--blanco);border:1px solid var(--linea);border-left:5px solid var(--ocre);border-radius:10px;padding:14px;margin-bottom:12px}
+.preg.p1{border-left-color:var(--terracota)}.preg.ok{border-left-color:var(--verde);opacity:.85}
+.preg .tag{font-size:12px;color:var(--gris);margin-bottom:6px}
+.preg .q{font-size:16px;font-weight:600;margin:2px 0 6px}
+.preg .ctx{font-size:13px;color:var(--gris);background:var(--fondo);border-radius:6px;padding:6px 8px;margin-bottom:10px}
+.preg .rep{background:#fbeee8;color:#7a3a1f;border-radius:6px;padding:8px;font-size:13px;margin-bottom:10px}
+.preg .resp{background:#eef4ef;border-radius:6px;padding:8px;font-size:13px}
+.opc{display:flex;flex-direction:column;gap:8px}
+.opc.fila{flex-direction:row}.opc.fila .op{flex:1}
+.op{background:#fff;border:1.5px solid var(--linea);border-radius:10px;padding:12px;font:inherit;font-size:15px;text-align:left;color:var(--negro)}
+.opc.fila .op{text-align:center}
+.op.on{border-color:var(--verde);background:#eef4ef;font-weight:600}
+textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--linea);border-radius:8px;min-height:70px;resize:vertical}
+.num{display:flex;align-items:center;gap:8px}.num input{font-size:20px;text-align:right}.num span{font-weight:600}
+.acc{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.acc .btn{margin-top:0;flex:1}
+.btn.sec{background:#fff;color:var(--negro);border:1px solid var(--linea)}
+.btn.alerta-b{background:var(--terracota)}
+.barra{height:10px;background:var(--linea);border-radius:6px;overflow:hidden;margin:8px 0 4px}.barra div{height:100%;background:var(--verde)}
+.badge{display:inline-block;background:var(--terracota);color:#fff;border-radius:10px;font-size:11px;padding:0 6px;margin-left:4px}
+.chk{display:flex;gap:10px;align-items:flex-start}.chk input{width:22px;height:22px;flex:none;margin-top:2px}
+.pie{position:sticky;bottom:0;background:var(--fondo);padding:10px 0}
+.link{background:none;border:0;color:var(--gris);text-decoration:underline;font:inherit;font-size:13px;padding:6px 0}
 </style>
 </head>
 <body>
@@ -52,6 +75,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 // Visor OCULTO LABS · solo lectura. Habla solo con la puerta (Edge Function `visor`); no guarda datos en el equipo salvo el pase de 12 h.
 const PUERTA = 'https://icjrmkyixfwbscaywook.supabase.co/functions/v1/visor';
 const MODULOS = [
+  { id: 'preguntas', nombre: 'Preguntas', vista: vPreguntas },
   { id: 'cierres', nombre: 'Cierres', vista: vCierres },
   { id: 'ventas', nombre: 'Ventas', vista: vVentas },
   { id: 'forecast', nombre: 'Proyección', vista: vProyeccion },
@@ -100,19 +124,24 @@ function vLogin(msg) {
     } catch (e) { vLogin('No se pudo conectar. Revisa tu internet.'); }
   };
 }
-function salir(msg) { sessionStorage.removeItem('visor'); S.yo = null; S.cache = {}; vLogin(msg); }
+function salir(msg) { sessionStorage.removeItem('visor'); S.yo = null; S.cache = {}; S.pq = undefined; S.mod = null; vLogin(msg); }
 
 // ---------- Menú ----------
 function iniciar() {
-  const mods = MODULOS.filter(m => (S.yo.modulos || []).includes(m.id));
+  // Preguntas no es un módulo del perfil: aparece si la persona tiene preguntas (cierre.responsables) o es gerencia.
+  if (S.pq === undefined) { S.pq = null; puerta({ accion: 'preguntas', pase: S.yo.pase }).then(j => { S.pq = j; if (pendientes(j) && !S.modTocado) S.mod = 'preguntas'; iniciar(); })
+    .catch(e => { if (e.message !== 'sesion' && S.yo) { S.pq = { gestor: false, preguntas: [], roles: [] }; iniciar(); } }); }
+  if (S.pq === null) { $('#yo').innerHTML = esc(S.yo.nombre); $('#app').innerHTML = '<div class="cargando">Cargando…</div>'; return; }
+  const tienePreg = S.pq && (S.pq.gestor || S.pq.preguntas.length);
+  const mods = MODULOS.filter(m => m.id === 'preguntas' ? tienePreg : (S.yo.modulos || []).includes(m.id));
   $('#yo').innerHTML = `${esc(S.yo.nombre)}<br><span>${esc(S.yo.perfil)}</span><br><button id="salir">Salir</button>`;
   $('#salir').onclick = () => salir();
   if (!mods.length) { $('#app').innerHTML = '<div class="panel">Tu perfil todavía no tiene módulos en el visor.</div>'; return; }
   S.local = S.local || (S.yo.locales || [])[0];
   S.mod = mods.find(m => m.id === S.mod) ? S.mod : mods[0].id;
   const menu = $('#menu'); menu.hidden = false;
-  menu.innerHTML = mods.map(m => `<button data-m="${m.id}" class="${m.id === S.mod ? 'on' : ''}">${esc(m.nombre)}</button>`).join('');
-  menu.querySelectorAll('button').forEach(b => b.onclick = () => { S.mod = b.dataset.m; S.area = ''; iniciar(); });
+  menu.innerHTML = mods.map(m => `<button data-m="${m.id}" class="${m.id === S.mod ? 'on' : ''}">${esc(m.nombre)}${m.id === 'preguntas' && pendientes(S.pq) ? `<span class="badge">${pendientes(S.pq)}</span>` : ''}</button>`).join('');
+  menu.querySelectorAll('button').forEach(b => b.onclick = () => { S.mod = b.dataset.m; S.modTocado = true; S.area = ''; iniciar(); });
   mods.find(m => m.id === S.mod).vista();
 }
 function selLocal() {
@@ -345,6 +374,104 @@ async function vUso() {
     $('#s-area').onchange = e => { S.area = e.target.value; vUso(); };
     const qi = $('#q-uso'); qi.oninput = () => { clearTimeout(S.tq); S.tq = setTimeout(() => { S.qUso = qi.value; vUso().then(() => { const n = $('#q-uso'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 300); };
   } catch (e) { falla(e); }
+}
+
+// ---------- Preguntas del cierre ----------
+// Jefes: responden las suyas (solo cantidades, sin montos). Gerencia: envía borradores, valida o repregunta.
+const ROL = { jefe_barra: 'Jefe de Barra', jefe_cocina: 'Jefe de Cocina', sous_chef: 'Sous chef', encargado_produccion: 'Encargado de Producción', jefe_local: 'Jefe de local', apoyo_cocina: 'Apoyo Cocina', chef: 'Chef' };
+const rolN = r => ROL[r] || r;
+const pendientes = j => j && !j.gestor ? j.preguntas.filter(p => p.estado === 'enviada' || p.estado === 'repreguntar').length
+  : j ? j.preguntas.filter(p => p.estado === 'respondida').length : 0;
+const VENCE = d => { if (!d) return ''; const dd = Math.round((new Date(d + 'T12:00:00') - new Date(HOY() + 'T12:00:00')) / 864e5);
+  return dd < 0 ? `<span class="mas">venció el ${MES(d)}</span>` : dd === 0 ? '<span class="mas">vence hoy</span>' : `vence el ${MES(d)}`; };
+S.resp = {};
+async function recargarPreg() { S.pq = await puerta({ accion: 'preguntas', pase: S.yo.pase }); }
+async function vPreguntas() {
+  if (!S.pq) { $('#app').innerHTML = '<div class="cargando">Leyendo preguntas…</div>'; try { await recargarPreg(); } catch (e) { return falla(e); } }
+  return S.pq.gestor ? vPregGestor() : vPregJefe();
+}
+function tagP(p) { return `<div class="tag">${esc(p.local)} · ${esc(p.area || '')}${p.insumo_nombre ? ' · <b>' + esc(p.insumo_nombre) + '</b>' : ''}${p.periodo ? ' · cierre ' + esc(p.periodo) : ''}${p.vence_el && (p.estado === 'enviada' || p.estado === 'repreguntar') ? ' · ' + VENCE(p.vence_el) : ''}</div>`; }
+function respP(p) {
+  if (!p.respuesta_valor && !p.respuesta_texto) return '';
+  return `<div class="resp"><b>${esc(p.respuesta_valor || '')}${p.respuesta_valor && p.unidad && p.tipo_respuesta === 'numero' ? ' ' + esc(p.unidad) : ''}</b>${p.respuesta_texto ? (p.respuesta_valor ? ' · ' : '') + esc(p.respuesta_texto) : ''}
+    <div class="muted">${esc(p.respondida_por || '')}${p.respondida_at ? ' · ' + MES(p.respondida_at.slice(0, 10)) : ''}${p.estado === 'validada' ? ' · ✓ validada' : p.estado === 'respondida' ? ' · en revisión' : ''}</div></div>`;
+}
+function vPregJefe() {
+  const P = S.pq.preguntas, abiertas = P.filter(p => p.estado === 'enviada' || p.estado === 'repreguntar'), listas = P.filter(p => p.estado === 'respondida' || p.estado === 'validada');
+  const pct = P.length ? Math.round(listas.length / P.length * 100) : 0;
+  const tarjeta = p => {
+    const r = S.resp[p.id] || (S.resp[p.id] = { valor: '', texto: '' });
+    const op = (v, fila) => `<button class="op ${r.valor === v ? 'on' : ''}" data-id="${p.id}" data-v="${esc(v)}">${esc(v)}</button>`;
+    let ctl = '';
+    if (p.tipo_respuesta === 'si_no') ctl = `<div class="opc fila">${['Sí', 'No', 'No sé'].map(v => op(v)).join('')}</div>`;
+    else if (p.tipo_respuesta === 'causa') ctl = `<div class="opc">${[...(p.opciones || []), 'No sé'].map(v => op(v)).join('')}</div>`;
+    else if (p.tipo_respuesta === 'numero') ctl = `<div class="num"><input inputmode="decimal" data-num="${p.id}" value="${esc(r.valor === 'No sé' ? '' : r.valor)}" placeholder="0"><span>${esc(p.unidad || '')}</span></div><div class="opc fila" style="margin-top:8px">${op('No sé')}</div>`;
+    const roles = (S.pq.roles || []).filter(x => x.local === p.local && x.rol !== (p.derivada_a || p.rol_destino));
+    return `<div class="preg ${p.prioridad === 1 ? 'p1' : ''}">${tagP(p)}
+      ${p.estado === 'repreguntar' && p.nota_gestion ? `<div class="rep"><b>Te volvemos a preguntar:</b> ${esc(p.nota_gestion)}</div>` : ''}
+      <div class="q">${esc(p.texto)}</div>${p.contexto ? `<div class="ctx">${esc(p.contexto)}</div>` : ''}
+      ${ctl}<label>${p.tipo_respuesta === 'texto' ? 'Tu respuesta' : 'Comentario (opcional)'}</label><textarea data-tx="${p.id}" placeholder="${p.tipo_respuesta === 'texto' ? 'Escribe o dicta con el micrófono del teclado' : 'Algo más que debamos saber'}">${esc(r.texto)}</textarea>
+      <div class="acc"><button class="btn" data-enviar="${p.id}">Enviar respuesta</button></div>
+      ${roles.length ? `<button class="link" data-der="${p.id}">No es mío: derivar a ${esc(rolN(roles[0].rol))}</button>` : ''}
+      <div class="error" id="err-${p.id}" hidden></div></div>`;
+  };
+  $('#app').innerHTML = `<div class="panel"><h2>Preguntas del cierre</h2>
+    <p class="muted">Ayúdanos a explicar las diferencias entre lo que se usó y lo que dicen las recetas. Responde con un toque; el comentario es opcional.</p>
+    <div class="barra"><div style="width:${pct}%"></div></div><div class="muted">${listas.length} de ${P.length} respondidas${abiertas.length ? ` · te quedan ${abiertas.length}` : ' · ¡listo, gracias!'}</div></div>
+    ${abiertas.map(tarjeta).join('') || '<div class="panel">No tienes preguntas pendientes. 🙌</div>'}
+    ${listas.length ? `<h3 style="margin-top:20px">Ya respondidas</h3>${listas.map(p => `<div class="preg ok">${tagP(p)}<div class="q">${esc(p.texto)}</div>${respP(p)}</div>`).join('')}` : ''}`;
+  document.querySelectorAll('.op[data-id]').forEach(b => b.onclick = () => { const r = S.resp[b.dataset.id]; r.valor = r.valor === b.dataset.v ? '' : b.dataset.v; const n = document.querySelector(`[data-num="${b.dataset.id}"]`); if (n && r.valor === 'No sé') n.value = '';
+    b.parentElement.querySelectorAll('.op').forEach(x => x.classList.toggle('on', x.dataset.v === r.valor)); });
+  document.querySelectorAll('[data-num]').forEach(i => i.oninput = () => { S.resp[i.dataset.num].valor = i.value.trim(); i.closest('.preg').querySelectorAll('.op').forEach(x => x.classList.remove('on')); });
+  document.querySelectorAll('[data-tx]').forEach(t => t.oninput = () => { S.resp[t.dataset.tx].texto = t.value; });
+  const mandar = async (id, cuerpo, b) => {
+    const e = $('#err-' + id); e.hidden = true; b.disabled = true; const txt = b.textContent; b.textContent = 'Enviando…';
+    try { await puerta({ pase: S.yo.pase, id: +id, ...cuerpo }); delete S.resp[id]; await recargarPreg(); iniciar(); }
+    catch (x) { if (x.message !== 'sesion') { e.textContent = x.message; e.hidden = false; } b.disabled = false; b.textContent = txt; }
+  };
+  document.querySelectorAll('[data-enviar]').forEach(b => b.onclick = () => { const id = b.dataset.enviar, r = S.resp[id]; mandar(id, { accion: 'responder', valor: r.valor, texto: r.texto }, b); });
+  document.querySelectorAll('[data-der]').forEach(b => b.onclick = () => { const id = b.dataset.der, p = S.pq.preguntas.find(x => String(x.id) === id);
+    const rol = (S.pq.roles || []).find(x => x.local === p.local && x.rol !== (p.derivada_a || p.rol_destino)).rol;
+    mandar(id, { accion: 'responder', derivar: rol, texto: S.resp[id].texto }, b); });
+}
+function vPregGestor() {
+  const P = S.pq.preguntas, EST = [['borrador', 'Borradores'], ['respondida', 'Por validar'], ['enviada', 'Enviadas'], ['repreguntar', 'Repreguntadas'], ['validada', 'Validadas']];
+  S.gEst = S.gEst || (P.some(p => p.estado === 'respondida') ? 'respondida' : 'borrador'); S.gSel = S.gSel || new Set();
+  const locs = [...new Set(P.map(p => p.local))].sort();
+  const X = P.filter(p => p.estado === S.gEst && (!S.gLoc || p.local === S.gLoc));
+  const quien = p => rolN(p.derivada_a || p.rol_destino);
+  const card = p => `<div class="preg ${p.prioridad === 1 ? 'p1' : ''} ${p.estado === 'validada' ? 'ok' : ''}"><div class="chk">${['borrador', 'respondida', 'enviada'].includes(p.estado) ? `<input type="checkbox" data-sel="${p.id}" ${S.gSel.has(p.id) ? 'checked' : ''}>` : ''}<div style="flex:1">
+    ${tagP(p)}<div class="tag">Para: <b>${esc(quien(p))}</b> · ${esc({ si_no: 'sí / no', causa: 'elegir causa', numero: 'número' + (p.unidad ? ' (' + p.unidad + ')' : ''), texto: 'texto', foto: 'foto' }[p.tipo_respuesta] || '')}</div>
+    <div class="q">${esc(p.texto)}</div>${p.contexto ? `<div class="ctx">${esc(p.contexto)}</div>` : ''}${p.nota_gestion ? `<div class="rep">${esc(p.nota_gestion)}</div>` : ''}${respP(p)}
+    ${p.estado === 'respondida' ? `<div class="acc"><button class="btn" data-g="validar" data-id="${p.id}">Validar</button><button class="btn sec" data-g="repreguntar" data-id="${p.id}">Repreguntar</button></div>` : ''}
+    </div></div></div>`;
+  const nSel = X.filter(p => S.gSel.has(p.id)).length;
+  const lote = S.gEst === 'borrador' ? `<div class="acc"><button class="btn" data-lote="enviar">Enviar ${nSel || ''} (vencen en 3 días)</button><button class="btn sec" data-lote="descartar">Descartar ${nSel || ''}</button></div>`
+    : S.gEst === 'respondida' ? `<div class="acc"><button class="btn" data-lote="validar">Validar ${nSel || ''}</button><button class="btn sec" data-lote="descartar">Descartar ${nSel || ''}</button></div>`
+    : S.gEst === 'enviada' ? `<div class="acc"><button class="btn sec" data-lote="descartar">Descartar ${nSel || ''}</button></div>` : '';
+  $('#app').innerHTML = `<div class="panel"><h2>Preguntas del cierre</h2>
+    <nav style="padding-top:0">${EST.map(([e, n]) => `<button data-e="${e}" class="${e === S.gEst ? 'on' : ''}">${n} (${P.filter(p => p.estado === e && (!S.gLoc || p.local === S.gLoc)).length})</button>`).join('')}</nav>
+    <div class="filtros" style="margin-top:8px"><div><label for="g-loc">Local</label><select id="g-loc"><option value="">Todos</option>${locs.map(l => `<option ${l === S.gLoc ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+    ${lote ? `<div><label>&nbsp;</label><button class="btn sec" style="margin-top:0" id="g-todas">${X.length && X.every(p => S.gSel.has(p.id)) ? 'Quitar todas' : 'Marcar todas'}</button></div>` : ''}</div>
+    <div class="error" id="g-err" hidden></div></div>
+    ${X.map(card).join('') || '<div class="panel muted">Nada en esta bandeja.</div>'}${lote && X.length ? `<div class="pie">${lote}</div>` : ''}`;
+  document.querySelectorAll('nav button[data-e]').forEach(b => b.onclick = () => { S.gEst = b.dataset.e; S.gSel = new Set(); vPregGestor(); });
+  $('#g-loc').onchange = e => { S.gLoc = e.target.value; S.gSel = new Set(); vPregGestor(); };
+  const t = $('#g-todas'); if (t) t.onclick = () => { const all = X.every(p => S.gSel.has(p.id)); X.forEach(p => all ? S.gSel.delete(p.id) : S.gSel.add(p.id)); vPregGestor(); };
+  document.querySelectorAll('[data-sel]').forEach(c => c.onchange = () => { const id = +c.dataset.sel; c.checked ? S.gSel.add(id) : S.gSel.delete(id); vPregGestor(); });
+  const gestionar = async (ids, que, nota) => {
+    const e = $('#g-err'); e.hidden = true;
+    try { const j = await puerta({ accion: 'gestionar', pase: S.yo.pase, ids, que, nota }); S.gSel = new Set(); await recargarPreg(); iniciar(); }
+    catch (x) { if (x.message !== 'sesion') { e.textContent = x.message; e.hidden = false; } }
+  };
+  document.querySelectorAll('[data-lote]').forEach(b => b.onclick = () => { const ids = X.filter(p => S.gSel.has(p.id)).map(p => p.id); if (!ids.length) { const e = $('#g-err'); e.textContent = 'Marca primero las preguntas.'; e.hidden = false; return; } gestionar(ids, b.dataset.lote); });
+  document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+    const id = +b.dataset.id;
+    if (b.dataset.g === 'validar') return gestionar([id], 'validar');
+    const box = b.closest('.preg'); if (box.querySelector('.repregunta')) return;
+    box.insertAdjacentHTML('beforeend', `<div class="repregunta"><label>¿Qué le vuelves a preguntar?</label><textarea></textarea><button class="btn">Enviar repregunta</button></div>`);
+    box.querySelector('.repregunta .btn').onclick = () => gestionar([id], 'repreguntar', box.querySelector('.repregunta textarea').value);
+  });
 }
 
 // ---------- Inicio ----------
