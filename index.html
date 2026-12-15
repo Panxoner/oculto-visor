@@ -119,9 +119,28 @@ function vLogin(msg) {
     const b = ev.target.querySelector('button'); b.disabled = true; b.textContent = 'Entrando…';
     try {
       const j = await puerta({ accion: 'login', telefono: $('#tel').value, pin: $('#pin').value });
-      if (!j.ok) return vLogin({ bloqueado: 'Demasiados intentos. Espera 15 minutos.', datos_incorrectos: 'Teléfono o PIN incorrectos.' }[j.motivo] || 'No tienes acceso al visor.');
+      if (!j.ok) return vLogin({ bloqueado: 'Demasiados intentos. Espera 15 minutos.', datos_incorrectos: 'Teléfono o PIN incorrectos.', clave_vencida: 'Tu clave temporal venció. Pídele a Pancho que te la active de nuevo.' }[j.motivo] || 'No tienes acceso al visor.');
+      if (j.cambiar_pin) return vCrearPin(j);
       S.yo = j; sessionStorage.setItem('visor', JSON.stringify(j)); iniciar();
     } catch (e) { vLogin('No se pudo conectar. Revisa tu internet.'); }
+  };
+}
+// Primer ingreso: con la clave temporal 123456 se crea el PIN propio antes de ver nada.
+function vCrearPin(t, msg) {
+  $('#app').innerHTML = `<div class="panel"><h2>Hola${t.nombre ? ' ' + esc(t.nombre) : ''}, crea tu PIN</h2>
+    <p class="muted">Es tu primera vez. Elige un PIN de 6 números que solo tú sepas. No puede ser 123456 ni números repetidos o seguidos.</p>
+    <form id="f-pin"><label for="p1">PIN nuevo</label><input id="p1" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required>
+    <label for="p2">Repite el PIN</label><input id="p2" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required>
+    <button class="btn" type="submit">Guardar y entrar</button></form>${msg ? `<div class="error">${esc(msg)}</div>` : ''}</div>`;
+  $('#f-pin').onsubmit = async ev => {
+    ev.preventDefault();
+    if ($('#p1').value !== $('#p2').value) return vCrearPin(t, 'Los dos PIN no son iguales.');
+    const b = ev.target.querySelector('button'); b.disabled = true; b.textContent = 'Guardando…';
+    try {
+      const j = await puerta({ accion: 'cambiar_pin', pase_cambio: t.pase_cambio, pin: $('#p1').value });
+      if (!j.ok) return j.motivo === 'sesion' ? vLogin('Pasó mucho rato. Entra otra vez con la clave temporal.') : vCrearPin(t, j.error || 'No se pudo guardar.');
+      S.yo = j; sessionStorage.setItem('visor', JSON.stringify(j)); iniciar();
+    } catch (e) { vCrearPin(t, 'No se pudo conectar. Revisa tu internet.'); }
   };
 }
 function salir(msg) { sessionStorage.removeItem('visor'); S.yo = null; S.cache = {}; S.pq = undefined; S.mod = null; vLogin(msg); }
