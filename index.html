@@ -456,19 +456,20 @@ function vPregJefe() {
 function vPregGestor() {
   const P = S.pq.preguntas, EST = [['borrador', 'Borradores'], ['respondida', 'Por validar'], ['enviada', 'Enviadas'], ['repreguntar', 'Repreguntadas'], ['validada', 'Validadas']];
   S.gEst = S.gEst || (P.some(p => p.estado === 'respondida') ? 'respondida' : 'borrador'); S.gSel = S.gSel || new Set();
+  const ed = S.pq.puede_gestionar !== false;
   const locs = [...new Set(P.map(p => p.local))].sort();
   const X = P.filter(p => p.estado === S.gEst && (!S.gLoc || p.local === S.gLoc));
   const quien = p => rolN(p.derivada_a || p.rol_destino);
-  const card = p => `<div class="preg ${p.prioridad === 1 ? 'p1' : ''} ${p.estado === 'validada' ? 'ok' : ''}"><div class="chk">${['borrador', 'respondida', 'enviada'].includes(p.estado) ? `<input type="checkbox" data-sel="${p.id}" ${S.gSel.has(p.id) ? 'checked' : ''}>` : ''}<div style="flex:1">
+  const card = p => `<div class="preg ${p.prioridad === 1 ? 'p1' : ''} ${p.estado === 'validada' ? 'ok' : ''}"><div class="chk">${ed && ['borrador', 'respondida', 'enviada'].includes(p.estado) ? `<input type="checkbox" data-sel="${p.id}" ${S.gSel.has(p.id) ? 'checked' : ''}>` : ''}<div style="flex:1">
     ${tagP(p)}<div class="tag">Para: <b>${esc(quien(p))}</b> · ${esc({ si_no: 'sí / no', causa: 'elegir causa', numero: 'número' + (p.unidad ? ' (' + p.unidad + ')' : ''), texto: 'texto', foto: 'foto' }[p.tipo_respuesta] || '')}</div>
     <div class="q">${esc(p.texto)}</div>${p.contexto ? `<div class="ctx">${esc(p.contexto)}</div>` : ''}${p.nota_gestion ? `<div class="rep">${esc(p.nota_gestion)}</div>` : ''}${respP(p)}
-    ${p.estado === 'respondida' ? `<div class="acc"><button class="btn" data-g="validar" data-id="${p.id}">Validar</button><button class="btn sec" data-g="repreguntar" data-id="${p.id}">Repreguntar</button></div>` : ''}
+    ${ed && p.estado === 'respondida' ? `<div class="acc"><button class="btn" data-g="validar" data-id="${p.id}">Validar</button><button class="btn sec" data-g="repreguntar" data-id="${p.id}">Repreguntar</button></div>` : ''}
     </div></div></div>`;
   const nSel = X.filter(p => S.gSel.has(p.id)).length;
-  const lote = S.gEst === 'borrador' ? `<div class="acc"><button class="btn" data-lote="enviar">Enviar ${nSel || ''} (vencen en 3 días)</button><button class="btn sec" data-lote="descartar">Descartar ${nSel || ''}</button></div>`
+  const lote = !ed ? '' : S.gEst === 'borrador' ? `<div class="acc"><button class="btn" data-lote="enviar">Enviar ${nSel || ''} (vencen en 3 días)</button><button class="btn sec" data-lote="descartar">Descartar ${nSel || ''}</button></div>`
     : S.gEst === 'respondida' ? `<div class="acc"><button class="btn" data-lote="validar">Validar ${nSel || ''}</button><button class="btn sec" data-lote="descartar">Descartar ${nSel || ''}</button></div>`
     : S.gEst === 'enviada' ? `<div class="acc"><button class="btn sec" data-lote="descartar">Descartar ${nSel || ''}</button></div>` : '';
-  $('#app').innerHTML = `<div class="panel"><h2>Preguntas del cierre</h2>
+  $('#app').innerHTML = `<div class="panel"><h2>Preguntas del cierre</h2>${ed ? '' : '<p class="muted" style="margin:0 0 8px">Solo lectura: puedes ver las preguntas y respuestas; las gestiona Pancho.</p>'}
     <nav style="padding-top:0">${EST.map(([e, n]) => `<button data-e="${e}" class="${e === S.gEst ? 'on' : ''}">${n} (${P.filter(p => p.estado === e && (!S.gLoc || p.local === S.gLoc)).length})</button>`).join('')}</nav>
     <div class="filtros" style="margin-top:8px"><div><label for="g-loc">Local</label><select id="g-loc"><option value="">Todos</option>${locs.map(l => `<option ${l === S.gLoc ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
     ${lote ? `<div><label>&nbsp;</label><button class="btn sec" style="margin-top:0" id="g-todas">${X.length && X.every(p => S.gSel.has(p.id)) ? 'Quitar todas' : 'Marcar todas'}</button></div>` : ''}</div>
