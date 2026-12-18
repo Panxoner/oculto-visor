@@ -166,7 +166,7 @@ function iniciar() {
   S.mod = mods.find(m => m.id === S.mod) ? S.mod : mods[0].id;
   const menu = $('#menu'); menu.hidden = false;
   menu.innerHTML = mods.map(m => `<button data-m="${m.id}" class="${m.id === S.mod ? 'on' : ''}">${esc(m.nombre)}${m.id === 'preguntas' && pendientes(S.pq) ? `<span class="badge">${pendientes(S.pq)}</span>` : ''}</button>`).join('');
-  menu.querySelectorAll('button').forEach(b => b.onclick = () => { S.mod = b.dataset.m; S.modTocado = true; S.area = ''; iniciar(); });
+  menu.querySelectorAll('button').forEach(b => b.onclick = () => { S.mod = b.dataset.m; S.modTocado = true; S.area = ''; if (S.mod === 'preguntas') { S.pqViejo = true; S.gEst = undefined; } iniciar(); });
   mods.find(m => m.id === S.mod).vista();
 }
 function selLocal() {
@@ -412,7 +412,7 @@ const VENCE = d => { if (!d) return ''; const dd = Math.round((new Date(d + 'T12
 S.resp = {};
 async function recargarPreg() { S.pq = await puerta({ accion: 'preguntas', pase: S.yo.pase }); }
 async function vPreguntas() {
-  if (!S.pq) { $('#app').innerHTML = '<div class="cargando">Leyendo preguntas…</div>'; try { await recargarPreg(); } catch (e) { return falla(e); } }
+  if (!S.pq || S.pqViejo) { S.pqViejo = false; $('#app').innerHTML = '<div class="cargando">Leyendo preguntas…</div>'; try { await recargarPreg(); } catch (e) { return falla(e); } }
   return S.pq.gestor ? vPregGestor() : vPregJefe();
 }
 function tagP(p) { return `<div class="tag">${esc(p.local)} · ${esc(p.area || '')}${p.insumo_nombre ? ' · <b>' + esc(p.insumo_nombre) + '</b>' : ''}${p.periodo ? ' · cierre ' + esc(p.periodo) : ''}${p.vence_el && (p.estado === 'enviada' || p.estado === 'repreguntar') ? ' · ' + VENCE(p.vence_el) : ''}</div>`; }
@@ -440,11 +440,12 @@ function vPregJefe() {
       ${roles.length ? `<button class="link" data-der="${p.id}">No es mío: derivar a ${esc(rolN(roles[0].rol))}</button>` : ''}
       <div class="error" id="err-${p.id}" hidden></div></div>`;
   };
-  $('#app').innerHTML = `<div class="panel"><h2>Preguntas del cierre</h2>
+  $('#app').innerHTML = `<div class="panel"><h2>Preguntas del cierre <button class="btn sec" id="j-act" style="float:right;margin:0;padding:4px 10px;font-size:13px">Actualizar</button></h2>
     <p class="muted">Ayúdanos a explicar las diferencias entre lo que se usó y lo que dicen las recetas. Responde con un toque; el comentario es opcional.</p>
     <div class="barra"><div style="width:${pct}%"></div></div><div class="muted">${listas.length} de ${P.length} respondidas${abiertas.length ? ` · te quedan ${abiertas.length}` : ' · ¡listo, gracias!'}</div></div>
     ${abiertas.map(tarjeta).join('') || '<div class="panel">No tienes preguntas pendientes. 🙌</div>'}
     ${listas.length ? `<h3 style="margin-top:20px">Ya respondidas</h3>${listas.map(p => `<div class="preg ok">${tagP(p)}<div class="q">${esc(p.texto)}</div>${respP(p)}</div>`).join('')}` : ''}`;
+  $('#j-act').onclick = () => { S.pqViejo = true; vPreguntas(); };
   document.querySelectorAll('.op[data-id]').forEach(b => b.onclick = () => { const r = S.resp[b.dataset.id]; r.valor = r.valor === b.dataset.v ? '' : b.dataset.v; const n = document.querySelector(`[data-num="${b.dataset.id}"]`); if (n && r.valor === 'No sé') n.value = '';
     b.parentElement.querySelectorAll('.op').forEach(x => x.classList.toggle('on', x.dataset.v === r.valor)); });
   document.querySelectorAll('[data-num]').forEach(i => i.oninput = () => { S.resp[i.dataset.num].valor = i.value.trim(); i.closest('.preg').querySelectorAll('.op').forEach(x => x.classList.remove('on')); });
@@ -475,13 +476,14 @@ function vPregGestor() {
   const lote = !ed ? '' : S.gEst === 'borrador' ? `<div class="acc"><button class="btn" data-lote="enviar">Enviar ${nSel || ''} (vencen en 3 días)</button><button class="btn sec" data-lote="descartar">Descartar ${nSel || ''}</button></div>`
     : S.gEst === 'respondida' ? `<div class="acc"><button class="btn" data-lote="validar">Validar ${nSel || ''}</button><button class="btn sec" data-lote="descartar">Descartar ${nSel || ''}</button></div>`
     : S.gEst === 'enviada' ? `<div class="acc"><button class="btn sec" data-lote="descartar">Descartar ${nSel || ''}</button></div>` : '';
-  $('#app').innerHTML = `<div class="panel"><h2>Preguntas del cierre</h2>${ed ? '' : '<p class="muted" style="margin:0 0 8px">Solo lectura: puedes ver las preguntas y respuestas; las gestiona Pancho.</p>'}
+  $('#app').innerHTML = `<div class="panel"><h2>Preguntas del cierre <button class="btn sec" id="g-act" style="float:right;margin:0;padding:4px 10px;font-size:13px">Actualizar</button></h2>${ed ? '' : '<p class="muted" style="margin:0 0 8px">Solo lectura: puedes ver las preguntas y respuestas; las gestiona Pancho.</p>'}
     <nav style="padding-top:0">${EST.map(([e, n]) => `<button data-e="${e}" class="${e === S.gEst ? 'on' : ''}">${n} (${P.filter(p => p.estado === e && (!S.gLoc || p.local === S.gLoc)).length})</button>`).join('')}</nav>
     <div class="filtros" style="margin-top:8px"><div><label for="g-loc">Local</label><select id="g-loc"><option value="">Todos</option>${locs.map(l => `<option ${l === S.gLoc ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
     ${lote ? `<div><label>&nbsp;</label><button class="btn sec" style="margin-top:0" id="g-todas">${X.length && X.every(p => S.gSel.has(p.id)) ? 'Quitar todas' : 'Marcar todas'}</button></div>` : ''}</div>
     <div class="error" id="g-err" hidden></div></div>
     ${X.map(card).join('') || '<div class="panel muted">Nada en esta bandeja.</div>'}${lote && X.length ? `<div class="pie">${lote}</div>` : ''}`;
   document.querySelectorAll('nav button[data-e]').forEach(b => b.onclick = () => { S.gEst = b.dataset.e; S.gSel = new Set(); vPregGestor(); });
+  $('#g-act').onclick = () => { S.pqViejo = true; S.gEst = undefined; vPreguntas(); };
   $('#g-loc').onchange = e => { S.gLoc = e.target.value; S.gSel = new Set(); vPregGestor(); };
   const t = $('#g-todas'); if (t) t.onclick = () => { const all = X.every(p => S.gSel.has(p.id)); X.forEach(p => all ? S.gSel.delete(p.id) : S.gSel.add(p.id)); vPregGestor(); };
   document.querySelectorAll('[data-sel]').forEach(c => c.onchange = () => { const id = +c.dataset.sel; c.checked ? S.gSel.add(id) : S.gSel.delete(id); vPregGestor(); });
