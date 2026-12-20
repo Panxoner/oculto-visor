@@ -65,6 +65,10 @@ textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--linea);bord
 .badge{display:inline-block;background:var(--terracota);color:#fff;border-radius:10px;font-size:11px;padding:0 6px;margin-left:4px}
 .chk{display:flex;gap:10px;align-items:flex-start}.chk input{width:22px;height:22px;flex:none;margin-top:2px}
 .pie{position:sticky;bottom:0;background:var(--fondo);padding:10px 0}
+.clave{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;background:var(--fondo);border:1px solid var(--linea);border-radius:8px;padding:10px;word-break:break-all;user-select:all}
+.cred{border:1px solid var(--linea);border-left:5px solid var(--verde);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--blanco)}
+.cred .loc{display:inline-block;background:var(--negro);color:#fff;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px}
+.aviso{background:#f3efe2;color:#5c4a14;border-radius:8px;padding:10px;font-size:13px;margin:10px 0}
 .link{background:none;border:0;color:var(--gris);text-decoration:underline;font:inherit;font-size:13px;padding:6px 0}
 </style>
 </head>
@@ -84,6 +88,7 @@ const MODULOS = [
   { id: 'compras', nombre: 'Compras', vista: vCompras },
   { id: 'inventarios', nombre: 'Inventarios', vista: vInventarios },
   { id: 'carta', nombre: 'Carta y recetas', vista: vCarta },
+  { id: 'claves', nombre: 'Claves', vista: vClaves },
 ];
 const S = { yo: null, mod: null, local: null, periodo: null, cache: {} };
 const $ = s => document.querySelector(s);
@@ -149,16 +154,18 @@ function vCrearPin(t, msg) {
     } catch (e) { vCrearPin(t, 'No se pudo conectar. Revisa tu internet.'); }
   };
 }
-function salir(msg) { sessionStorage.removeItem('visor'); S.yo = null; S.cache = {}; S.pq = undefined; S.mod = null; vLogin(msg); }
+function salir(msg) { sessionStorage.removeItem('visor'); S.yo = null; S.cache = {}; S.pq = undefined; S.cl = undefined; clOlvidar(); S.mod = null; vLogin(msg); }
 
 // ---------- Menú ----------
 function iniciar() {
   // Preguntas no es un módulo del perfil: aparece si la persona tiene preguntas (cierre.responsables) o es gerencia.
   if (S.pq === undefined) { S.pq = null; puerta({ accion: 'preguntas', pase: S.yo.pase }).then(j => { S.pq = j; if (pendientes(j) && !S.modTocado) S.mod = 'preguntas'; iniciar(); })
     .catch(e => { if (e.message !== 'sesion' && S.yo) { S.pq = { gestor: false, preguntas: [], roles: [] }; iniciar(); } }); }
+  // Claves de portales: aparece solo si la persona tiene el permiso (bot.usuarios.ve_claves); la lista no trae ninguna clave.
+  if (S.cl === undefined) { S.cl = null; puerta({ accion: 'claves', pase: S.yo.pase }).then(j => { S.cl = j; if (j.puede_ver) iniciar(); }).catch(e => { if (e.message !== 'sesion') S.cl = { puede_ver: false }; }); }
   if (S.pq === null) { $('#yo').innerHTML = esc(S.yo.nombre); $('#app').innerHTML = '<div class="cargando">Cargando…</div>'; return; }
   const tienePreg = S.pq && (S.pq.gestor || S.pq.preguntas.length);
-  const mods = MODULOS.filter(m => m.id === 'preguntas' ? tienePreg : (S.yo.modulos || []).includes(m.id));
+  const mods = MODULOS.filter(m => m.id === 'preguntas' ? tienePreg : m.id === 'claves' ? !!(S.cl && S.cl.puede_ver) : (S.yo.modulos || []).includes(m.id));
   $('#yo').innerHTML = `${esc(S.yo.nombre)}<br><span>${esc(S.yo.perfil)}</span><br><button id="salir">Salir</button>`;
   $('#salir').onclick = () => salir();
   if (!mods.length) { $('#app').innerHTML = '<div class="panel">Tu perfil todavía no tiene módulos en el visor.</div>'; return; }
@@ -500,6 +507,133 @@ function vPregGestor() {
     box.insertAdjacentHTML('beforeend', `<div class="repregunta"><label>¿Qué le vuelves a preguntar?</label><textarea></textarea><button class="btn">Enviar repregunta</button></div>`);
     box.querySelector('.repregunta .btn').onclick = () => gestionar([id], 'repreguntar', box.querySelector('.repregunta textarea').value);
   });
+}
+
+// ---------- Claves de portales ----------
+// Las claves están cifradas en la base. Para ver una hay que escribir la clave maestra, que viaja a la puerta, se usa y se olvida:
+// aquí queda solo en memoria por 3 minutos (nunca en el almacenamiento del equipo) para no pedirla en cada toque.
+let CL_M = null, CL_T = null;
+const CX = { ver: null, visto: null, form: null, adm: '', err: '', ok: '', conf: null };
+function clOlvidar() { CL_M = null; CX.visto = null; CX.ver = null; CX.form = null; CX.err = ''; CX.ok = ''; CX.conf = null; if (CL_T) { clearInterval(CL_T); CL_T = null; } }
+const clMaestra = () => CL_M && CL_M.hasta > Date.now() ? CL_M.v : (CL_M = null, '');
+const clRecordar = v => { CL_M = { v, hasta: Date.now() + 180000 }; };
+const clCampoM = (id = 'cl-m') => clMaestra() ? '' : `<label for="${id}">Clave maestra</label><input id="${id}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+const clLeeM = (id = 'cl-m') => clMaestra() || (($('#' + id) || {}).value || '');
+const clUrl = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || '')) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(String(u).replace(/^https:\/\//i, '').slice(0, 48))}</a>` : esc(u || '');
+async function clPedir(cuerpo, maestra) {
+  const j = await puerta(Object.assign({ pase: S.yo.pase }, cuerpo, maestra !== undefined ? { maestra } : {}));
+  if (maestra) clRecordar(maestra);
+  return j;
+}
+async function clRecargar() { S.cl = await puerta({ accion: 'claves', pase: S.yo.pase }); }
+async function clHacer(f, okMsg) {
+  CX.err = ''; CX.ok = '';
+  try { await f(); if (okMsg) CX.ok = okMsg; await clRecargar(); }
+  catch (e) { if (e.message === 'sesion') return; CX.err = e.message; if (/maestra incorrecta/i.test(e.message)) CL_M = null; try { await clRecargar(); } catch (e2) { } }
+  if (S.yo && S.mod === 'claves') vClaves();
+}
+function clCopiar(txt, b) {
+  const listo = () => { const t = b.textContent; b.textContent = 'Copiado'; setTimeout(() => { b.textContent = t; }, 1500); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(listo, () => { });
+}
+function clFalla(t) { let e = $('#cl-ferr'); if (!e) { $('#cl-form').insertAdjacentHTML('beforeend', '<div class="error" id="cl-ferr"></div>'); e = $('#cl-ferr'); } e.textContent = t; e.hidden = !t; }
+function clForm(f) {
+  const P = S.cl.proveedores || [], k = f.local && f.proveedor_clave ? f.local + '|' + f.proveedor_clave : '';
+  return `<div class="panel" id="cl-form"><h2>${f.id ? 'Cambiar clave' : 'Ingresar clave'}</h2>
+    <label for="cl-p">Proveedor y local</label><select id="cl-p" ${f.id ? 'disabled' : ''}><option value="">Elige…</option>${P.map(p => `<option value="${esc(p.local + '|' + p.proveedor_clave)}" ${p.local + '|' + p.proveedor_clave === k ? 'selected' : ''}>${esc(p.proveedor)} · ${esc(p.local)}</option>`).join('')}</select>
+    <div class="aviso">Revisa el <b>local</b>: en Bidfood e ICB la clave de otro local hace que la factura salga a nombre de ese local.</div>
+    <label for="cl-url">Dirección del portal</label><input id="cl-url" inputmode="url" autocomplete="off" value="${esc(f.portal || '')}" placeholder="https://…">
+    <label for="cl-u">Usuario del portal</label><input id="cl-u" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label for="cl-c">Clave del portal</label><input id="cl-c" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false">
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="cl-mostrar"><span>Mostrar lo que escribo</span></label>
+    <label for="cl-n">Nota (opcional)</label><input id="cl-n" autocomplete="off" value="${esc(f.nota || '')}" placeholder="Ej.: se paga en el mismo portal">
+    ${clCampoM()}
+    <div class="acc"><button class="btn" id="cl-guardar">Guardar cifrada</button><button class="btn sec" id="cl-cancelar">Cancelar</button></div></div>`;
+}
+function vClaves() {
+  const D = S.cl || {}, G = !!D.gestor, L = D.lista || [];
+  const aviso = (CX.err ? `<div class="error">${esc(CX.err)}</div>` : '') + (CX.ok ? `<div class="aviso">${esc(CX.ok)}</div>` : '');
+  let h = '';
+  if (!D.hay_maestra) {
+    h = G ? `<div class="panel"><h2>Crear la clave maestra</h2>
+        <p class="muted">Con esta clave se cifran todas las claves de portales. No se guarda en ninguna parte: si se pierde, no hay forma de recuperar las claves y habría que ingresarlas de nuevo. Usa una frase de 4 palabras o más que no uses en otro lado, y entrégala en persona solo a quien deba ver claves.</p>
+        <label for="cl-m1">Clave maestra (12 caracteres o más)</label><input id="cl-m1" type="password" autocomplete="new-password">
+        <label for="cl-m2">Repítela</label><input id="cl-m2" type="password" autocomplete="new-password">
+        <button class="btn" id="cl-crear">Crear clave maestra</button>${aviso}</div>`
+      : `<div class="panel"><h2>Claves de portales</h2><p class="muted">Todavía no hay claves cargadas.</p></div>`;
+    $('#app').innerHTML = h;
+    const b = $('#cl-crear'); if (b) b.onclick = () => { const a = $('#cl-m1').value, c = $('#cl-m2').value; if (a !== c) { CX.err = 'Las dos claves no son iguales.'; CX.ok = ''; return vClaves(); }
+      b.disabled = true; clHacer(async () => { await clPedir({ accion: 'clave_maestra_crear' }, a); }, 'Clave maestra creada. Ya puedes ingresar las claves de los portales.'); };
+    return;
+  }
+  h += `<div class="panel"><h2>Claves de portales</h2><p class="muted">Para ver una clave escribe la clave maestra. Cada vez que alguien ve una clave queda registrado quién y cuándo.</p>
+    ${D.bloqueado ? '<div class="error">Demasiados intentos con la clave maestra. Espera 15 minutos.</div>' : ''}${aviso}</div>`;
+  if (!L.length) h += '<div class="panel"><p class="muted">No hay claves cargadas para tus locales.</p></div>';
+  h += L.map(c => {
+    const v = CX.visto && CX.visto.id === c.id ? CX.visto : null;
+    return `<div class="cred"><b>${esc(c.proveedor)}</b><span class="loc">${esc(c.local)}</span>
+      <div class="muted">${c.portal ? clUrl(c.portal) + ' · ' : ''}actualizada el ${esc(c.actualizado)}</div>${c.nota ? `<div class="muted">${esc(c.nota)}</div>` : ''}
+      ${v ? `<label>Usuario</label><div class="clave" id="cl-vu">${esc(v.usuario)}</div><label>Clave</label><div class="clave" id="cl-vc">${esc(v.clave)}</div>
+          <div class="acc"><button class="btn sec" data-copia="u">Copiar usuario</button><button class="btn sec" data-copia="c">Copiar clave</button><button class="btn sec" id="cl-ocultar">Ocultar</button></div>
+          <div class="muted" id="cl-seg"></div><div class="aviso">Esta es la clave de <b>${esc(c.local)}</b>. Úsala solo para pedidos de ${esc(c.local)}.</div>`
+        : CX.ver === c.id ? `${clCampoM()}<div class="acc"><button class="btn" data-mostrar="${c.id}">Mostrar clave</button><button class="btn sec" id="cl-nover">Cancelar</button></div>`
+        : `<div class="acc"><button class="btn" data-ver="${c.id}">Ver clave</button>${G ? `<button class="btn sec" data-cambiar="${c.id}">Cambiar</button><button class="btn sec" data-borrar="${c.id}">${CX.conf === c.id ? '¿Seguro? Borrar' : 'Borrar'}</button>` : ''}</div>`}</div>`;
+  }).join('');
+  if (G) {
+    const Pn = D.pendientes || [], U = D.usuarios || [], A = D.accesos || [];
+    const ACC = { ver: 'vio la clave', fallo: 'clave maestra incorrecta', guardar: 'guardó', borrar: 'borró', crear_maestra: 'creó la clave maestra', cambiar_maestra: 'cambió la clave maestra', dar_permiso: 'dio permiso a', quitar_permiso: 'quitó permiso a' };
+    h += CX.form ? clForm(CX.form) : `<div class="panel"><h2>Administrar</h2>
+      ${Pn.length ? `<h3>Faltan por ingresar (${Pn.length})</h3>${Pn.map((p, i) => `<div class="acc" style="align-items:center"><span style="flex:2"><b>${esc(p.proveedor)}</b><span class="cred" style="border:0;padding:0;background:none"><span class="loc">${esc(p.local)}</span></span></span><button class="btn sec" data-pend="${i}">Ingresar</button></div>`).join('')}` : '<p class="muted">Todos los proveedores con portal tienen su clave cargada.</p>'}
+      <div class="acc"><button class="btn sec" id="cl-nueva">Ingresar otra clave</button></div>
+      <div class="acc">${[['permisos', 'Quién puede ver'], ['maestra', 'Cambiar clave maestra'], ['registro', 'Registro']].map(([k, t]) => `<button class="btn sec" data-adm="${k}" ${CX.adm === k ? 'style="border-color:var(--verde);font-weight:700"' : ''}>${t}</button>`).join('')}</div>
+      ${CX.adm === 'permisos' ? `<p class="muted">Cada persona ve solo las claves de sus locales, y además necesita la clave maestra.</p>${U.map(u => `<label class="chk"><input type="checkbox" data-perm="${esc(u.telefono)}" ${u.ve || u.gestor ? 'checked' : ''} ${u.gestor ? 'disabled' : ''}><span><b>${esc(u.nombre)}</b> · ${esc(u.perfil)} · ${esc(u.locales || '')}${u.gestor ? ' · administra' : ''}</span></label>`).join('')}` : ''}
+      ${CX.adm === 'maestra' ? `<p class="muted">Cámbiala cuando alguien que la conocía deja de trabajar con ustedes. Las claves guardadas se vuelven a cifrar con la nueva.</p>
+        <label for="cl-ma">Clave maestra actual</label><input id="cl-ma" type="password" autocomplete="off">
+        <label for="cl-m1">Nueva (12 caracteres o más)</label><input id="cl-m1" type="password" autocomplete="new-password">
+        <label for="cl-m2">Repite la nueva</label><input id="cl-m2" type="password" autocomplete="new-password"><button class="btn" id="cl-cambiar-m">Cambiar clave maestra</button>` : ''}
+      ${CX.adm === 'registro' ? (A.length ? `<div class="tabla-scroll"><table><thead><tr><th>Cuándo</th><th>Quién</th><th>Qué</th><th>Clave</th></tr></thead><tbody>${A.map(a => `<tr><td>${esc(a.en)}</td><td>${esc(a.nombre || '')}</td><td class="${a.ok ? '' : 'mas'}">${esc(ACC[a.accion] || a.accion)}</td><td>${esc(a.proveedor || '')}${a.local ? ' · ' + esc(a.local) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Sin movimientos todavía.</p>') : ''}</div>`;
+  }
+  $('#app').innerHTML = h;
+  const q = s => document.querySelectorAll(s);
+  q('[data-ver]').forEach(b => b.onclick = () => { const id = +b.dataset.ver; CX.err = ''; CX.ok = ''; CX.visto = null; if (clMaestra()) return clMostrar(id); CX.ver = id; vClaves(); const i = $('#cl-m'); if (i) i.focus(); });
+  q('[data-mostrar]').forEach(b => b.onclick = () => { b.disabled = true; clMostrar(+b.dataset.mostrar, clLeeM()); });
+  const nv = $('#cl-nover'); if (nv) nv.onclick = () => { CX.ver = null; vClaves(); };
+  const oc = $('#cl-ocultar'); if (oc) oc.onclick = () => { CX.visto = null; vClaves(); };
+  q('[data-copia]').forEach(b => b.onclick = () => { if (CX.visto) clCopiar(b.dataset.copia === 'u' ? CX.visto.usuario : CX.visto.clave, b); });
+  if (CL_T) { clearInterval(CL_T); CL_T = null; }
+  if (CX.visto) { const tic = () => { const s = Math.ceil((CX.visto.hasta - Date.now()) / 1000), e = $('#cl-seg'); if (s <= 0 || !e) { CX.visto = null; clearInterval(CL_T); CL_T = null; if (S.yo && S.mod === 'claves') vClaves(); return; } e.textContent = `Se oculta sola en ${s} s.`; }; tic(); CL_T = setInterval(tic, 1000); }
+  if (!G) return;
+  q('[data-adm]').forEach(b => b.onclick = () => { CX.adm = CX.adm === b.dataset.adm ? '' : b.dataset.adm; CX.err = ''; CX.ok = ''; vClaves(); });
+  q('[data-pend]').forEach(b => b.onclick = () => { CX.form = Object.assign({}, (S.cl.pendientes || [])[+b.dataset.pend]); CX.err = ''; CX.ok = ''; CX.visto = null; vClaves(); $('#cl-form').scrollIntoView(); });
+  const nu = $('#cl-nueva'); if (nu) nu.onclick = () => { CX.form = {}; CX.err = ''; CX.ok = ''; CX.visto = null; vClaves(); $('#cl-form').scrollIntoView(); };
+  q('[data-cambiar]').forEach(b => b.onclick = () => { CX.form = Object.assign({}, L.find(c => c.id === +b.dataset.cambiar)); CX.err = ''; CX.ok = ''; CX.visto = null; vClaves(); $('#cl-form').scrollIntoView(); });
+  q('[data-borrar]').forEach(b => b.onclick = () => { const id = +b.dataset.borrar; if (CX.conf !== id) { CX.conf = id; return vClaves(); } CX.conf = null; b.disabled = true; clHacer(() => clPedir({ accion: 'clave_borrar', id }), 'Clave borrada.'); });
+  q('[data-perm]').forEach(c => c.onchange = () => { c.disabled = true; clHacer(() => clPedir({ accion: 'clave_permiso', telefono: c.dataset.perm, ver: c.checked }), c.checked ? 'Permiso dado. Entrégale la clave maestra en persona.' : 'Permiso quitado.'); });
+  const cm = $('#cl-cambiar-m'); if (cm) cm.onclick = () => { const a = $('#cl-ma').value, n1 = $('#cl-m1').value, n2 = $('#cl-m2').value; if (n1 !== n2) { CX.err = 'Las dos claves nuevas no son iguales.'; CX.ok = ''; return vClaves(); }
+    cm.disabled = true; clHacer(async () => { await puerta({ accion: 'clave_maestra_cambiar', pase: S.yo.pase, maestra: a, nueva: n1 }); CL_M = null; CX.adm = ''; }, 'Clave maestra cambiada. La anterior ya no sirve.'); };
+  const mo = $('#cl-mostrar'); if (mo) mo.onchange = () => { $('#cl-c').type = mo.checked ? 'text' : 'password'; };
+  const sp = $('#cl-p'); if (sp) sp.onchange = () => { const x = (S.cl.proveedores || []).find(y => y.local + '|' + y.proveedor_clave === sp.value); if (x && x.portal && !$('#cl-url').value) $('#cl-url').value = x.portal; };
+  const ca = $('#cl-cancelar'); if (ca) ca.onclick = () => { CX.form = null; vClaves(); };
+  const gu = $('#cl-guardar'); if (gu) gu.onclick = () => {
+    const f = CX.form, sel = $('#cl-p').value, p = f.id ? f : (S.cl.proveedores || []).find(x => x.local + '|' + x.proveedor_clave === sel);
+    const cuerpo = { accion: 'clave_guardar', local: p && p.local, proveedor_clave: p && p.proveedor_clave, proveedor: p && p.proveedor, portal: $('#cl-url').value, nota: $('#cl-n').value, usuario: $('#cl-u').value, clave: $('#cl-c').value };
+    const m = clLeeM(), err = !p ? 'Elige el proveedor y el local.' : !cuerpo.usuario.trim() || !cuerpo.clave ? 'Escribe el usuario y la clave del portal.' : !m ? 'Escribe la clave maestra.' : '';
+    if (err) return clFalla(err);
+    gu.disabled = true; gu.textContent = 'Guardando…';
+    clFalla('');
+    // Si falla, el formulario se queda como está: no hay que volver a escribir el usuario y la clave.
+    clPedir(cuerpo, m).then(async () => { CX.form = null; CX.err = ''; CX.ok = `Clave de ${p.proveedor} · ${p.local} guardada cifrada.`; try { await clRecargar(); } catch (e) { } if (S.yo && S.mod === 'claves') vClaves(); })
+      .catch(e => { if (e.message === 'sesion') return; gu.disabled = false; gu.textContent = 'Guardar cifrada';
+        if (/maestra incorrecta/i.test(e.message)) { CL_M = null; if (!$('#cl-m')) $('#cl-n').insertAdjacentHTML('afterend', clCampoM()); }
+        clFalla(e.message); });
+  };
+}
+async function clMostrar(id, maestra) {
+  const m = maestra || clMaestra(); CX.err = ''; CX.ok = '';
+  if (!m) { CX.ver = id; CX.err = 'Escribe la clave maestra.'; return vClaves(); }
+  try { const j = await clPedir({ accion: 'clave_ver', id }, m); CX.visto = { id, usuario: j.usuario, clave: j.clave, hasta: Date.now() + 60000 }; CX.ver = null; }
+  catch (e) { if (e.message === 'sesion') return; CX.err = e.message; CX.visto = null; if (/maestra incorrecta/i.test(e.message)) { CL_M = null; CX.ver = id; } try { await clRecargar(); } catch (e2) { } }
+  if (S.yo && S.mod === 'claves') vClaves();
 }
 
 // ---------- Inicio ----------
