@@ -86,6 +86,7 @@ const MODULOS = [
   { id: 'uso_insumo', nombre: 'Uso de insumos', vista: vUso },
   { id: 'produccion', nombre: 'Producción', vista: vProduccion },
   { id: 'par', nombre: 'PAR stock', vista: vPar },
+  { id: 'fichas', nombre: 'Cómo pedir', vista: vFichas },
   { id: 'compras', nombre: 'Compras', vista: vCompras },
   { id: 'inventarios', nombre: 'Inventarios', vista: vInventarios },
   { id: 'carta', nombre: 'Carta y recetas', vista: vCarta },
@@ -543,6 +544,56 @@ async function vPar() {
     bindLocal(vPar); $('#s-area').onchange = e => { S.area = e.target.value; S.parAb = null; vPar(); };
     const b = $('#par-q'); b.oninput = () => { S.parQ = b.value; clearTimeout(S.parT); S.parT = setTimeout(() => { vPar().then(() => { const n = $('#par-q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }, 350); };
     document.querySelectorAll('[data-par]').forEach(tr => tr.onclick = () => { const r = X[+tr.dataset.par], k = r.sku || r.insumo; S.parAb = S.parAb === k ? null : k; vPar(); });
+  } catch (e) { falla(e); }
+}
+
+// ---------- Cómo pedir ----------
+// Por insumo: cómo se le pide a su proveedor y las reglas y sustitutos del insumo. Las claves de portales no pasan por aquí.
+function fiPasos(r) {
+  if (!r.tiene_ficha) return ['Este proveedor todavía no tiene ficha cargada. Pregunta a quien compra.'];
+  const CAN = { correo: 'correo', whatsapp: 'WhatsApp', portal: 'el portal web', presencial: 'compra presencial', telefono: 'teléfono', otro: '' };
+  const P = [];
+  const cont = [r.vendedor, r.telefono, r.canal === 'correo' ? r.correos : ''].filter(Boolean).join(' · ');
+  if (r.canal && CAN[r.canal]) P.push(`Se pide por ${CAN[r.canal]}${cont ? ' (' + cont + ')' : ''}.`); else if (cont) P.push(`Contacto: ${cont}.`);
+  if (r.url_portal) P.push(`Portal: ${r.url_portal}${r.requiere_clave ? '. Pide usuario y clave: están en la pestaña Claves, si tienes permiso.' : ''}`);
+  if (r.detalle_pedido) P.push(r.detalle_pedido);
+  if (r.dias_pedido || r.hora_max) P.push(`Días de pedido: ${r.dias_pedido || 'sin dato'}${r.hora_max ? ', hasta las ' + r.hora_max : ''}.`);
+  const ll = r.lead_time_dias == null ? '' : +r.lead_time_dias === 0 ? 'Llega el mismo día' : +r.lead_time_dias === 1 ? 'Llega al día siguiente' : `Llega a los ${NUM(r.lead_time_dias)} días`;
+  const ent = [ll, r.lead_time_nota, r.despacha_sabado == null ? '' : r.despacha_sabado ? 'despacha sábado' : 'no despacha sábado'].filter(Boolean).join('; ');
+  if (ent) P.push(ent + '.');
+  if (r.pedido_minimo) P.push(`Pedido mínimo: ${r.pedido_minimo}.`);
+  if (r.quien_pide || r.quien_recibe) P.push(`Pide: ${r.quien_pide || 'sin dato'}; recibe: ${r.quien_recibe || 'sin dato'}.`);
+  if (r.observaciones) P.push(`Ojo: ${r.observaciones}`);
+  return P;
+}
+async function vFichas() {
+  $('#app').innerHTML = '<div class="cargando">Leyendo las fichas…</div>';
+  try {
+    const [F, R] = await Promise.all([leer('como_pedir', { local: S.local }), leer('insumo_reglas', { local: S.local })]);
+    if (!F.length) return panelVacio(`No hay insumos para mostrar en ${S.local}.`, vFichas);
+    const areas = [...new Set(F.map(r => r.area || 'Sin área'))].sort();
+    if (S.area && !areas.includes(S.area)) S.area = '';
+    const TIPO = { regla: 'Regla', sustituto: 'Sustituto', gemelo: 'Se evalúa junto con', equivalente: 'Equivalente' };
+    const reg = {}; R.forEach(k => (reg[k.sku] = reg[k.sku] || []).push(k));
+    const q = (S.fiQ || '').trim().toLowerCase();
+    const X = F.filter(r => (!S.area || (r.area || 'Sin área') === S.area) && (!q || [r.insumo, r.proveedor, r.categoria, r.sku].some(t => String(t || '').toLowerCase().includes(q))))
+      .sort((a, b) => String(a.insumo).localeCompare(String(b.insumo), 'es'));
+    const fila = (r, i) => {
+      const ab = S.fiAb === r.sku, K = reg[r.sku] || [];
+      const det = !ab ? '' : `<tr><td colspan="2" style="background:var(--fondo)">${fiPasos(r).map(p => `<div>${esc(p)}</div>`).join('')}
+        ${K.length ? `<div style="margin-top:8px"><b>Reglas y sustitutos</b></div>${K.map(k => `<div class="muted">${esc(TIPO[k.tipo] || k.tipo)}${k.relacionado ? ' (' + esc(k.relacionado) + ')' : ''}: ${esc(k.texto)}</div>`).join('')}` : ''}</td></tr>`;
+      return `<tr data-fi="${i}" style="cursor:pointer"><td>${esc(r.insumo)}${K.length ? ' <span class="muted">(con reglas)</span>' : ''}<div class="muted">${esc(r.area || '')}${r.formato_compra ? ' · ' + esc(r.formato_compra) : ''}</div></td>
+        <td>${esc(r.proveedor || 'Sin proveedor')}<div class="muted">${r.tiene_ficha ? esc([r.dias_pedido, r.hora_max ? 'hasta ' + r.hora_max : ''].filter(Boolean).join(', ')) : 'sin ficha'}</div></td></tr>${det}`;
+    };
+    $('#app').innerHTML = `<div class="panel"><div class="filtros">${selLocal()}${selArea(areas, S.area)}</div>
+        <label for="fi-q">Buscar insumo o proveedor</label><input id="fi-q" type="search" autocomplete="off" value="${esc(S.fiQ || '')}" placeholder="Nombre, proveedor o categoría"></div>
+      <div class="panel"><h2>Cómo pedir</h2>
+        <p class="muted">Toca un insumo para ver cómo se le pide a su proveedor, quién pide, quién recibe y sus reglas y sustitutos.</p>
+        <div class="tabla-scroll"><table><tr><th>Insumo (${X.length})</th><th>Proveedor</th></tr>${X.slice(0, 150).map(fila).join('')}</table></div>
+        ${X.length > 150 ? `<p class="muted">Se muestran 150 de ${X.length}. Usa el buscador o el área.</p>` : ''}${X.length ? '' : '<p class="muted">Ningún insumo con ese filtro.</p>'}</div>`;
+    bindLocal(vFichas); $('#s-area').onchange = e => { S.area = e.target.value; S.fiAb = null; vFichas(); };
+    const b = $('#fi-q'); b.oninput = () => { S.fiQ = b.value; clearTimeout(S.fiT); S.fiT = setTimeout(() => { vFichas().then(() => { const n = $('#fi-q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }, 350); };
+    document.querySelectorAll('[data-fi]').forEach(tr => tr.onclick = () => { const r = X[+tr.dataset.fi]; S.fiAb = S.fiAb === r.sku ? null : r.sku; vFichas(); });
   } catch (e) { falla(e); }
 }
 
