@@ -85,6 +85,7 @@ const MODULOS = [
   { id: 'forecast', nombre: 'Proyección', vista: vProyeccion },
   { id: 'uso_insumo', nombre: 'Uso de insumos', vista: vUso },
   { id: 'produccion', nombre: 'Producción', vista: vProduccion },
+  { id: 'par', nombre: 'PAR stock', vista: vPar },
   { id: 'compras', nombre: 'Compras', vista: vCompras },
   { id: 'inventarios', nombre: 'Inventarios', vista: vInventarios },
   { id: 'carta', nombre: 'Carta y recetas', vista: vCarta },
@@ -507,6 +508,42 @@ function vPregGestor() {
     box.insertAdjacentHTML('beforeend', `<div class="repregunta"><label>¿Qué le vuelves a preguntar?</label><textarea></textarea><button class="btn">Enviar repregunta</button></div>`);
     box.querySelector('.repregunta .btn').onclick = () => gestionar([id], 'repreguntar', box.querySelector('.repregunta textarea').value);
   });
+}
+
+// ---------- PAR stock ----------
+// Cuánto tener de cada insumo y con cuánto pedir, según el local y el área de quien mira. Cantidades en formato de compra, sin precios.
+async function vPar() {
+  $('#app').innerHTML = '<div class="cargando">Leyendo el PAR stock…</div>';
+  try {
+    const F = await leer('par_stock', { local: S.local });
+    if (!F.length) return panelVacio(`Todavía no hay PAR stock calculado para ${S.local}.`, vPar);
+    const areas = [...new Set(F.map(r => r.area || 'Sin área'))].sort();
+    if (S.area && !areas.includes(S.area)) S.area = '';
+    const q = (S.parQ || '').trim().toLowerCase(), n1 = v => v == null ? '—' : NUM(v);
+    const X = F.filter(r => (!S.area || (r.area || 'Sin área') === S.area) && (!q || [r.insumo, r.proveedor, r.categoria, r.sku].some(t => String(t || '').toLowerCase().includes(q))))
+      .sort((a, b) => String(a.insumo).localeCompare(String(b.insumo), 'es'));
+    const t = F[0], MODO = { PISO: 'mínimo a la vista', SUMA: 'la barra se suma', FRIO: 'mínimo en frío', REORDEN: 'solo 1 abierta en barra' };
+    const fila = (r, i) => {
+      const ab = S.parAb === (r.sku || r.insumo), u = esc(r.formato_compra || 'unidades');
+      const det = !ab ? '' : `<tr><td colspan="3" style="background:var(--fondo)">
+        ${r.par == null ? 'Este insumo no lleva PAR calculado.' : r.rige === 'reorden' ? 'Se mantiene 1 abierta en barra, sin bodega. Se compra otra cuando queda poco.'
+          : `<b>${n1(r.par)} ${u}</b> = ciclo ${n1(r.stock_ciclo)} + seguridad ${n1(r.stock_seguridad)} + barra ${n1(r.aporte_barra)}${r.ajuste_manual ? ` + ajuste ${n1(r.ajuste_manual)}` : ''}
+            <div class="muted">Ciclo: lo que se consume entre un pedido y la llegada del siguiente${r.rige === 'semana récord' ? ', calculado con la mejor semana del año' : ''}. Uso de una semana normal: ${n1(r.uso_semanal)}.</div>`}
+        <div class="muted">${[r.modo_barra && MODO[r.modo_barra] ? `En barra: ${MODO[r.modo_barra]}${r.minimo_a_la_vista ? ` (${n1(r.minimo_a_la_vista)} a la vista${r.minimo_en_frio ? `, ${n1(r.minimo_en_frio)} en frío` : ''})` : ''}` : '',
+          r.multiplo_compra ? `Se pide en múltiplos de ${n1(r.multiplo_compra)}` : '', r.minimo_compra ? `Mínimo de compra ${n1(r.minimo_compra)}` : '', r.proveedor ? `Proveedor: ${esc(r.proveedor)}` : '',
+          r.provisorio ? 'PAR provisorio: faltan datos del proveedor o del insumo' : '', r.ajustado ? 'Ajustado a mano' : ''].filter(Boolean).join(' · ')}</div></td></tr>`;
+      return `<tr data-par="${i}" style="cursor:pointer"><td>${esc(r.insumo)}${r.provisorio ? ' <span class="muted">(provisorio)</span>' : ''}<div class="muted">${esc(r.area || '')} · ${u}</div></td><td class="n"><b>${n1(r.par)}</b></td><td class="n">${n1(r.punto_reorden)}</td></tr>${det}`;
+    };
+    $('#app').innerHTML = `<div class="panel"><div class="filtros">${selLocal()}${selArea(areas, S.area)}</div>
+        <label for="par-q">Buscar insumo</label><input id="par-q" type="search" autocomplete="off" value="${esc(S.parQ || '')}" placeholder="Nombre, proveedor o categoría"></div>
+      <div class="panel"><h2>PAR stock${t.temporada ? ' · ' + esc(t.temporada) : ''}</h2>
+        <p class="muted">PAR = cuánto hay que tener después de recibir el pedido. Pedir = cuando queda esa cantidad o menos, hay que pedir. Calculado el ${MES(String(t.corte).slice(0, 10))}${t.temporada_hasta ? `, rige hasta el ${MES(String(t.temporada_hasta).slice(0, 10))}` : ''}. Toca un insumo para ver de dónde sale.</p>
+        <div class="tabla-scroll"><table><tr><th>Insumo (${X.length})</th><th class="n">PAR</th><th class="n">Pedir con</th></tr>${X.slice(0, 150).map(fila).join('')}</table></div>
+        ${X.length > 150 ? `<p class="muted">Se muestran 150 de ${X.length}. Usa el buscador o el área.</p>` : ''}${X.length ? '' : '<p class="muted">Ningún insumo con ese filtro.</p>'}</div>`;
+    bindLocal(vPar); $('#s-area').onchange = e => { S.area = e.target.value; S.parAb = null; vPar(); };
+    const b = $('#par-q'); b.oninput = () => { S.parQ = b.value; clearTimeout(S.parT); S.parT = setTimeout(() => { vPar().then(() => { const n = $('#par-q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }, 350); };
+    document.querySelectorAll('[data-par]').forEach(tr => tr.onclick = () => { const r = X[+tr.dataset.par], k = r.sku || r.insumo; S.parAb = S.parAb === k ? null : k; vPar(); });
+  } catch (e) { falla(e); }
 }
 
 // ---------- Claves de portales ----------
